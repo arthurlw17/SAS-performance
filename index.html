@@ -1,0 +1,2735 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SAS Performance — Colégio Sinodal São Leopoldo</title>
+  <meta name="description" content="Consultor Inteligente de Desempenho Escolar · Sistema SAS · 2026" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎓</text></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/recharts@2.12.7/umd/Recharts.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 0; font-family: 'DM Sans', 'Segoe UI', system-ui, sans-serif; }
+    .font-display { font-family: 'Syne', sans-serif; }
+    .font-mono    { font-family: 'JetBrains Mono', monospace; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @keyframes bounce {
+      0%, 100% { transform: translateY(-25%); animation-timing-function: cubic-bezier(0.8,0,1,1); }
+      50% { transform: none; animation-timing-function: cubic-bezier(0,0,0.2,1); }
+    }
+    @keyframes fadeIn  { from { opacity:0 } to { opacity:1 } }
+    @keyframes slideUp { from { opacity:0; transform:translateY(14px) } to { opacity:1; transform:none } }
+    @keyframes pop     { from { opacity:0; transform:scale(.92) } to { opacity:1; transform:scale(1) } }
+    .animate-spin   { animation: spin 1s linear infinite; }
+    .animate-bounce { animation: bounce 1s infinite; }
+    .animate-fade   { animation: fadeIn .3s ease both; }
+    .animate-up     { animation: slideUp .35s cubic-bezier(.16,1,.3,1) both; }
+    .animate-pop    { animation: pop .25s cubic-bezier(.34,1.56,.64,1) both; }
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #1e2530; border-radius: 9999px; }
+    ::selection { background: #22d3ee30; color: #22d3ee; }
+    .line-clamp-2 { display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <!-- Babel standalone para JSX runtime -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <script type="text/babel">
+    // React e Recharts já estão disponíveis como globais via UMD
+    // Desestrutura para compatibilidade com o código existente
+    const React = window.React;
+    const { useState, useEffect, useCallback, useRef, useMemo, memo } = React;
+    const { createRoot } = window.ReactDOM;
+    // Recharts UMD pode exportar como window.Recharts ou window.recharts
+    const _Recharts = window.Recharts || window.recharts || {};
+    const {
+      LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
+      BarChart, Bar, RadarChart, Radar, PolarGrid, PolarAngleAxis, ReferenceLine,
+    } = _Recharts;
+
+    // ════════════════════════════════════
+    //  CONSTANTS
+    // ════════════════════════════════════
+    const ODD_SUBJECTS  = ["Português","Matemática","História","Química","Inglês"];
+    const EVEN_SUBJECTS = ["Literatura","Física","Geografia","Biologia","Espanhol/Alemão"];
+    const ALL_SUBJECTS  = [...ODD_SUBJECTS,...EVEN_SUBJECTS];
+
+    const SUBJECT_AREAS = {
+      Linguagens:["Português","Inglês","Espanhol/Alemão","Literatura"],
+      Humanas:   ["História","Geografia"],
+      Exatas:    ["Matemática","Física","Química"],
+      Ciências:  ["Biologia","Química"],
+    };
+
+    const TURMAS = {
+      "9º Ano":["91","92","93"],
+      "1º Ano EM":["111","112","113"],
+      "2º Ano EM":["121","122","123"],
+      "3º Ano EM":["131","132","133"],
+    };
+
+    const MEDAL_DEFS = [
+      {id:"first_sas",  icon:"🌟",title:"Primeiro SAS",    desc:"Registrou o 1º SAS"},
+      {id:"mb_streak3", icon:"🥇",title:"Sequência MB",     desc:"3 SAS seguidos com MB"},
+      {id:"big_jump",   icon:"📈",title:"Grande Evolução",  desc:"+25 pontos de uma vez"},
+      {id:"consistency",icon:"🎯",title:"Consistência",     desc:"Desvio padrão < 10"},
+      {id:"goal_hit",   icon:"🏆",title:"Meta Atingida",    desc:"Alcançou uma meta"},
+      {id:"notebooks10",icon:"📚",title:"Estudioso",        desc:"10 anotações criadas"},
+      {id:"all_b",      icon:"💎",title:"Acima de B",       desc:"Todas matérias ≥ B"},
+      {id:"comeback",   icon:"🔥",title:"Recuperação",      desc:"Subiu de conceito após queda"},
+      {id:"train50",    icon:"⚡",title:"Maratonista",      desc:"50 exercícios resolvidos"},
+    ];
+
+    const CONTENT_BANK = {
+      "Português":       ["Interpretação de texto","Gramática","Morfologia","Sintaxe","Figuras de linguagem","Coesão e coerência","Funções da linguagem","Variação linguística","Redação","Literatura brasileira"],
+      "Matemática":      ["Logaritmos","Funções exponenciais","Geometria espacial","Trigonometria","Probabilidade","Estatística","Progressões","Matrizes","Geometria analítica","Equações"],
+      "História":        ["Revolução Francesa","Revolução Industrial","1ª Guerra Mundial","2ª Guerra Mundial","Guerra Fria","Brasil Colônia","Era Vargas","Ditadura Militar","Redemocratização","Pré-história"],
+      "Química":         ["Ligações químicas","Funções inorgânicas","Cinética química","Equilíbrio químico","Eletroquímica","Termoquímica","Química orgânica","Estequiometria","Soluções","Radioatividade"],
+      "Inglês":          ["Reading comprehension","Verb tenses","Modal verbs","Phrasal verbs","Vocabulary","Passive voice","Reported speech","Conditionals","Articles","Pronouns"],
+      "Literatura":      ["Romantismo","Realismo","Naturalismo","Parnasianismo","Simbolismo","Modernismo","Barroco","Arcadismo","Quinhentismo","Literatura contemporânea"],
+      "Física":          ["Cinemática","Dinâmica","Energia e trabalho","Termodinâmica","Eletromagnetismo","Óptica","Ondulatória","Gravitação","Hidrostática","Física moderna"],
+      "Geografia":       ["Geopolítica","Clima e biomas","Urbanização","Globalização","Relevo e hidrografia","Agricultura","Questões ambientais","Populações","Indústria","Cartografia"],
+      "Biologia":        ["Citologia","Genética","Evolução","Ecologia","Fisiologia humana","Botânica","Zoologia","Microbiologia","Biotecnologia","Parasitologia"],
+      "Espanhol/Alemão": ["Vocabulário","Gramática","Interpretação de texto","Tempos verbais","Pronomes","Expressões idiomáticas","Produção textual","Cultura","Conectivos","Ortografia"],
+    };
+
+    // Fridays 2026
+    const FRIDAYS = (() => {
+      const list=[], start=new Date(2026,2,13), end=new Date(2026,11,18);
+      let d=new Date(start), idx=1;
+      while(d<=end){
+        if(d.getDay()===5){
+          const wn=Math.round((d-start)/(7*86400000));
+          list.push({
+            id:idx++,
+            date:d.toISOString().split("T")[0],
+            display:d.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"}),
+            type:wn%2===0?"odd":"even",
+            trimester:d<=new Date(2026,4,29)?1:d<=new Date(2026,8,25)?2:3,
+          });
+        }
+        d.setDate(d.getDate()+1);
+      }
+      return list;
+    })();
+
+    const getSubjectsForType = t => t==="odd" ? ODD_SUBJECTS : EVEN_SUBJECTS;
+
+    // ════════════════════════════════════
+    //  MATH UTILS
+    // ════════════════════════════════════
+    const avg = arr => arr.length ? arr.reduce((a,b)=>a+b,0)/arr.length : null;
+    const stddev = arr => {
+      if(arr.length<2) return 0;
+      const m=avg(arr);
+      return Math.sqrt(arr.reduce((s,x)=>s+(x-m)**2,0)/arr.length);
+    };
+    const applyDiscard = rows => {
+      if(!rows.length) return [];
+      const r2=rows.map(r=>({...r,discarded:false}));
+      // Atestado: descarta essa nota E consome o descarte normal
+      const ai=r2.findIndex(r=>r.attested);
+      if(ai>=0){r2[ai].discarded=true;r2[ai].discardReason="Atestado";return r2;}
+      // Representação escolar: descarta EXTRA (não consome o descarte normal)
+      // A prova de representação é descartada automaticamente, E o aluno ainda tem o descarte da menor nota
+      const ri=r2.findIndex(r=>r.representation);
+      if(ri>=0){
+        r2[ri].discarded=true;r2[ri].discardReason="Representação";
+        // ainda aplica descarte da menor nota nas demais
+        const rest=r2.filter((_,i)=>i!==ri);
+        if(rest.length>1){
+          let minV=Infinity,minI=-1;
+          rest.forEach((r,i)=>{if(r.score<minV){minV=r.score;minI=i;}});
+          const realIdx=r2.findIndex((_,i)=>i!==ri&&r2.filter((_,j)=>j!==ri).indexOf(r2[i])===minI);
+          // find the actual index in r2
+          let cnt=0;
+          for(let i=0;i<r2.length;i++){
+            if(i===ri)continue;
+            if(cnt===minI){r2[i].discarded=true;r2[i].discardReason="Menor nota";break;}
+            cnt++;
+          }
+        }
+        return r2;
+      }
+      if(r2.length>1){
+        let minV=Infinity,minI=-1;
+        r2.forEach((r,i)=>{if(r.score<minV){minV=r.score;minI=i;}});
+        r2[minI].discarded=true;r2[minI].discardReason="Menor nota";
+      }
+      return r2;
+    };
+
+    // ════════════════════════════════════
+    //  CONCEPT HELPERS
+    // ════════════════════════════════════
+    const CONCEPT = {
+      get:n=>{if(n===null||n===undefined)return null;if(n>=95)return"MB";if(n>=80)return"B";if(n>=65)return"R";if(n>=50)return"S";return"I";},
+      color:l=>({MB:"#10b981",B:"#3b82f6",R:"#eab308",S:"#f97316",I:"#ef4444"}[l]||"#6b7280"),
+      bg:l=>({MB:"#10b98120",B:"#3b82f620",R:"#eab30820",S:"#f9731620",I:"#ef444420"}[l]||"#6b728020"),
+      next:a=>{if(a>=95)return null;if(a>=80)return{label:"MB",diff:(95-a).toFixed(1)};if(a>=65)return{label:"B",diff:(80-a).toFixed(1)};if(a>=50)return{label:"R",diff:(65-a).toFixed(1)};return{label:"S",diff:(50-a).toFixed(1)};},
+    };
+
+    // ════════════════════════════════════
+    //  STORAGE (localStorage)
+    // ════════════════════════════════════
+    // ════════════════════════════════════
+    //  SUPABASE
+    // ════════════════════════════════════
+    const SB = window.supabase.createClient(
+      "https://sfvtzgwfbqvjkwbwdyqj.supabase.co",
+      "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNmdnR6Z3dmYnF2amt3YndkeXFqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzM3Nzc3MzcsImV4cCI6MjA4OTM1MzczN30.9JeXlf-bM9v2tywcY8KwBw-9cgMq630PJN-TCHKpJVs"
+    );
+
+    // localStorage como cache local (rápido) + Supabase como fonte da verdade (sync entre dispositivos)
+    const DB = {
+      async get(k){try{const r=localStorage.getItem("sas_"+k);return r?JSON.parse(r):null;}catch{return null;}},
+      async set(k,v){try{localStorage.setItem("sas_"+k,JSON.stringify(v));}catch{}},
+    };
+
+    // Carrega dados do Supabase para o estado do app
+    const loadFromCloud = async(uid)=>{
+      const{data}=await SB.from("app_data").select("*").eq("id",uid).single();
+      return data||null;
+    };
+
+    // Salva todos os dados do app no Supabase
+    const saveToCloud = async(uid,payload)=>{
+      await SB.from("app_data").upsert({id:uid,...payload,updated_at:new Date().toISOString()});
+    };
+
+    // ════════════════════════════════════
+    //  IA — OpenRouter
+    // ════════════════════════════════════
+    const OR_KEY   = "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";
+    const OR_MODEL = "anthropic/claude-haiku-4.5";
+    const OR_URL   = "https://openrouter.ai/api/v1/chat/completions";
+    const orFetch  = async(system,messages)=>{
+      const res=await fetch(OR_URL,{method:"POST",headers:{"Content-Type":"application/json","Authorization":`Bearer ${OR_KEY}`,"HTTP-Referer":"https://sas-performance.netlify.app","X-Title":"SAS Performance"},body:JSON.stringify({model:OR_MODEL,max_tokens:400,messages:[{role:"system",content:system},...messages]})});
+      if(!res.ok){const e=await res.json().catch(()=>({}));throw new Error(e?.error?.message||`HTTP ${res.status}`);}
+      const d=await res.json();return d.choices?.[0]?.message?.content||"";
+    };
+    const callAI     = (system,userContent)=>orFetch(system,[{role:"user",content:userContent}]);
+    const callAIChat = (system,messages)=>orFetch(system,messages);
+
+    const safeParseJSON = raw=>{
+      let s=raw.replace(/```json?|```/g,"").trim();
+      const m=s.match(/\{[\s\S]*\}/);if(m)s=m[0];
+      try{return JSON.parse(s);}catch(_){}
+      if((s.match(/"/g)||[]).length%2!==0)s+='"';
+      const op=(s.match(/\[/g)||[]).length-(s.match(/\]/g)||[]).length;
+      for(let i=0;i<op;i++)s+="]";
+      const ob=(s.match(/\{/g)||[]).length-(s.match(/\}/g)||[]).length;
+      for(let i=0;i<ob;i++)s+="}";
+      return JSON.parse(s);
+    };
+
+    // ════════════════════════════════════
+    //  ATOMS
+    // ════════════════════════════════════
+    const Pill = memo(({concept,small})=>{
+      if(!concept) return null;
+      return React.createElement('span',{
+        className:`rounded-full font-bold text-white ${small?"text-xs px-2 py-0.5":"text-sm px-3 py-1"}`,
+        style:{background:CONCEPT.color(concept)}
+      },concept);
+    });
+
+    const Toast = memo(({toast})=>
+      React.createElement('div',{
+        className:`fixed bottom-24 md:bottom-8 left-1/2 -translate-x-1/2 z-[999] px-6 py-3 rounded-full font-semibold shadow-xl text-sm text-white animate-bounce ${toast.type==="ok"?"bg-emerald-500":"bg-red-500"}`
+      },toast.msg)
+    );
+
+    const Spinner = ()=>React.createElement('div',{className:"w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin inline-block"});
+
+    const SectionHeader = ({icon,title,action,onAction,text,muted})=>
+      React.createElement('div',{className:"flex items-center justify-between mb-4"},
+        React.createElement('h2',{className:`text-xl font-black ${text}`},`${icon} ${title}`),
+        action&&React.createElement('button',{onClick:onAction,className:"text-xs text-cyan-400 hover:underline font-medium"},action)
+      );
+
+    const BoldText = ({msg,text,muted})=>{
+      const parts=msg.split(/\*\*(.+?)\*\*/g);
+      return React.createElement('p',{className:`text-sm ${muted}`},
+        parts.map((p,i)=>i%2===1?React.createElement('strong',{key:i,className:text},p):p)
+      );
+    };
+
+    // ════════════════════════════════════
+    //  SIDEBAR ITEMS
+    // ════════════════════════════════════
+    const SIDEBAR = [
+      {id:"dashboard", icon:"🏠", label:"Dashboard",       group:"main"},
+      {id:"register",  icon:"✏️", label:"Registrar SAS",   group:"sas"},
+      {id:"timeline",  icon:"📅", label:"Linha do Tempo",  group:"sas"},
+      {id:"planning",  icon:"📋", label:"Planejamento",    group:"sas"},
+      {id:"subjects",  icon:"📚", label:"Matérias",        group:"análise"},
+      {id:"analysis",  icon:"📊", label:"Análises",        group:"análise"},
+      {id:"wrapped",   icon:"🏆", label:"Resumo do Ano",   group:"análise"},
+      {id:"train",     icon:"⚡", label:"Treinar",         group:"estudo"},
+      {id:"errorspage",icon:"❌", label:"Banco de Erros",  group:"estudo"},
+      {id:"notebooks", icon:"📓", label:"Cadernos",        group:"estudo"},
+      {id:"revisions", icon:"🔁", label:"Revisões",        group:"estudo"},
+      {id:"goals",     icon:"🎯", label:"Metas",           group:"extra"},
+      {id:"medals",    icon:"🏅", label:"Conquistas",      group:"extra"},
+      {id:"simulator", icon:"🔮", label:"Simulador",       group:"extra"},
+      {id:"ai",        icon:"🤖", label:"Assistente IA",   group:"extra"},
+    ];
+    const SIDEBAR_GROUPS = ["main","sas","análise","estudo","extra"];
+    const GROUP_LABELS   = {main:"",sas:"SAS",análise:"Análise",estudo:"Estudo",extra:"Ferramentas"};
+
+    // ════════════════════════════════════
+    //  JSX via React.createElement helper
+    //  (we use babel standalone for JSX)
+    // ════════════════════════════════════
+
+    // Since we can't use JSX directly in a module script without a build step,
+    // we'll inject Babel standalone to transform JSX at runtime.
+    // The actual component code will be in a text/babel script tag below.
+    // This module just sets up globals and mounts the app.
+
+
+    // ════════════════════════════════════
+    //  ROOT APP
+    // ════════════════════════════════════
+    // ════════════════════════════════════
+    //  AUTH PAGES
+    // ════════════════════════════════════
+    function AuthScreen({onDone}){
+      const[mode,setMode]=useState("login"); // login | register | reset
+      const[name,setName]=useState("");
+      const[username,setUsername]=useState("");
+      const[serie,setSerie]=useState("");
+      const[turma,setTurma]=useState("");
+      const[email,setEmail]=useState("");
+      const[pass,setPass]=useState("");
+      const[pass2,setPass2]=useState("");
+      const[loading,setLoading]=useState(false);
+      const[err,setErr]=useState("");
+      const[info,setInfo]=useState("");
+
+      const inp="w-full bg-gray-800 border border-gray-700 rounded-xl px-4 py-3 text-white placeholder-gray-500 focus:outline-none focus:border-cyan-500 transition-colors text-sm";
+      const btn="w-full bg-cyan-500 hover:bg-cyan-400 disabled:opacity-50 text-gray-950 font-bold py-3 rounded-xl transition-all active:scale-95 text-sm";
+
+      const doLogin=async(e)=>{
+        e.preventDefault();setLoading(true);setErr("");
+        const{error}=await SB.auth.signInWithPassword({email,password:pass});
+        if(error)setErr(error.message==="Invalid login credentials"?"Email ou senha incorretos.":error.message);
+        setLoading(false);
+      };
+
+      const doRegister=async(e)=>{
+        e.preventDefault();setLoading(true);setErr("");
+        if(pass!==pass2){setErr("As senhas não coincidem.");setLoading(false);return;}
+        if(pass.length<6){setErr("Senha deve ter pelo menos 6 caracteres.");setLoading(false);return;}
+        if(!name.trim()||!serie||!turma){setErr("Preencha todos os campos.");setLoading(false);return;}
+        const{data,error}=await SB.auth.signUp({email,password:pass});
+        if(error){setErr(error.message.includes("already")?"Email já cadastrado.":error.message);setLoading(false);return;}
+        if(data.user){
+          await SB.from("profiles").insert({id:data.user.id,username:username||email.split("@")[0],name:name.trim(),serie,turma});
+          await SB.from("app_data").insert({id:data.user.id});
+        }
+        setInfo("Conta criada! Verifique seu email para confirmar e depois faça login.");
+        setMode("login");setLoading(false);
+      };
+
+      const doReset=async(e)=>{
+        e.preventDefault();setLoading(true);setErr("");
+        const{error}=await SB.auth.resetPasswordForEmail(email);
+        if(error)setErr(error.message);
+        else setInfo("Link de recuperação enviado para o email!");
+        setLoading(false);
+      };
+
+      return(
+        <div className="min-h-screen bg-gray-950 flex items-center justify-center p-6">
+          <div className="w-full max-w-md animate-up">
+            <div className="text-center mb-8">
+              <div className="text-6xl mb-3">🎓</div>
+              <h1 className="text-4xl font-black text-white">SAS<span className="text-cyan-400"> Performance</span></h1>
+              <p className="text-gray-500 text-sm mt-1">Colégio Sinodal São Leopoldo · 2026</p>
+            </div>
+            <div className="bg-gray-900 border border-gray-800 rounded-2xl p-7">
+              <h2 className="text-lg font-bold text-white mb-1">
+                {mode==="login"?"Entrar na conta":mode==="register"?"Criar conta":"Recuperar senha"}
+              </h2>
+              <p className="text-gray-500 text-xs mb-5">
+                {mode==="login"?"Acesse de qualquer dispositivo com o mesmo login.":mode==="register"?"Crie sua conta para salvar tudo na nuvem.":"Enviaremos um link para o seu email."}
+              </p>
+              {info&&<div className="bg-emerald-900/30 border border-emerald-700/40 rounded-xl px-4 py-3 text-emerald-400 text-xs mb-4">{info}</div>}
+              {err&&<div className="bg-red-900/30 border border-red-700/40 rounded-xl px-4 py-3 text-red-400 text-xs mb-4">{err}</div>}
+
+              {mode==="login"&&(
+                <form onSubmit={doLogin} className="space-y-3">
+                  <input type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="Email" className={inp} required/>
+                  <input type="password" value={pass} onChange={e=>setPass(e.target.value)} placeholder="Senha" className={inp} required/>
+                  <button type="submit" disabled={loading} className={btn}>{loading?"Entrando...":"Entrar"}</button>
+                  <div className="flex justify-between pt-1">
+                    <button type="button" onClick={()=>{setMode("reset");setErr("");setInfo("");}} className="text-xs text-gray-500 hover:text-cyan-400 transition-colors">Esqueci a senha</button>
+                    <button type="button" onClick={()=>{setMode("register");setErr("");setInfo("");}} className="text-xs text-cyan-400 hover:underline font-medium">Criar conta →</button>
+                  </div>
+                </form>
+              )}
+
+              {mode==="register"&&(
+                <form onSubmit={doRegister} className="space-y-3">
+                  <input value={name} onChange={e=>setName(e.target.value)} placeholder="Nome completo" className={inp} required/>
+                  <input type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="Email" className={inp} required/>
+                  <div className="grid grid-cols-2 gap-3">
+                    <select value={serie} onChange={e=>{setSerie(e.target.value);setTurma("");}} className={inp}>
+                      <option value="">Série…</option>
+                      {Object.keys(TURMAS).map(s=><option key={s}>{s}</option>)}
+                    </select>
+                    <select value={turma} onChange={e=>setTurma(e.target.value)} className={inp} disabled={!serie}>
+                      <option value="">Turma…</option>
+                      {(TURMAS[serie]||[]).map(t=><option key={t}>{t}</option>)}
+                    </select>
+                  </div>
+                  <input type="password" value={pass} onChange={e=>setPass(e.target.value)} placeholder="Senha (mín. 6 caracteres)" className={inp} required/>
+                  <input type="password" value={pass2} onChange={e=>setPass2(e.target.value)} placeholder="Confirmar senha" className={inp} required/>
+                  <button type="submit" disabled={loading} className={btn}>{loading?"Criando conta...":"Criar conta"}</button>
+                  <button type="button" onClick={()=>{setMode("login");setErr("");setInfo("");}} className="w-full text-center text-xs text-gray-500 hover:text-cyan-400 transition-colors">Já tenho conta → Entrar</button>
+                </form>
+              )}
+
+              {mode==="reset"&&(
+                <form onSubmit={doReset} className="space-y-3">
+                  <input type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="Seu email" className={inp} required/>
+                  <button type="submit" disabled={loading} className={btn}>{loading?"Enviando...":"Enviar link"}</button>
+                  <button type="button" onClick={()=>{setMode("login");setErr("");setInfo("");}} className="w-full text-center text-xs text-gray-500 hover:text-cyan-400 transition-colors">Voltar ao login</button>
+                </form>
+              )}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    function App() {
+      const [ready,    setReady]    = useState(false);
+      const [authUser, setAuthUser] = useState(null);  // sessão Supabase
+      const [dark,     setDark]     = useState(true);
+      const [page,     setPage]     = useState("splash");
+      const [sideOpen, setSideOpen] = useState(false);
+      const [profile,  setProfile]  = useState(null);
+      const [sasData,  setSasData]  = useState({});
+      const [sasConts, setSasConts] = useState({});
+      const [sasPlan,  setSasPlan]  = useState({});
+      const [goals,    setGoals]    = useState([]);
+      const [notes,    setNotes]    = useState({});
+      const [medals,   setMedals]   = useState([]);
+      const [streak,   setStreak]   = useState(0);
+      const [activity, setActivity] = useState({});
+      const [errors,   setErrors]   = useState([]);
+      const [toast,    setToast]    = useState(null);
+      const [pageParam,setPageParam]= useState(null);
+
+      // Observa mudanças de sessão Supabase
+      useEffect(()=>{
+        SB.auth.getSession().then(({data:{session}})=>{
+          setAuthUser(session?.user||null);
+        });
+        const{data:{subscription}}=SB.auth.onAuthStateChange((_,session)=>{
+          setAuthUser(session?.user||null);
+        });
+        return()=>subscription.unsubscribe();
+      },[]);
+
+      // Quando autentica, carrega dados da nuvem
+      useEffect(()=>{
+        if(!authUser){setReady(true);return;}
+        (async()=>{
+          setReady(false);
+          // 1. Carrega perfil
+          const{data:prof}=await SB.from("profiles").select("*").eq("id",authUser.id).single();
+          if(prof){
+            setProfile({name:prof.name,serie:prof.serie,turma:prof.turma,username:prof.username,year:2026});
+            setPage("dashboard");
+          }
+          // 2. Carrega dados do app da nuvem
+          const cloud=await loadFromCloud(authUser.id);
+          if(cloud){
+            setSasData(cloud.sas_data||{});
+            setSasConts(cloud.sas_conts||{});
+            setSasPlan(cloud.sas_plan||{});
+            setGoals(cloud.goals||[]);
+            setNotes(cloud.notes||{});
+            setMedals(cloud.medals||[]);
+            setStreak(cloud.streak||0);
+            setErrors(cloud.errors||[]);
+            setActivity(cloud.activity||{});
+          }
+          // 3. Streak
+          const dk=localStorage.getItem("sas_dark");
+          if(dk!==null)setDark(JSON.parse(dk));
+          const today=new Date().toISOString().split("T")[0];
+          const lv=localStorage.getItem("sas_lastVisit");
+          if(lv){
+            const diff=Math.round((new Date(today)-new Date(lv))/86400000);
+            const cur=cloud?.streak||0;
+            if(diff===1){const ns=cur+1;setStreak(ns);}
+            else if(diff>1){setStreak(1);}
+          }
+          localStorage.setItem("sas_lastVisit",today);
+          setReady(true);
+        })();
+      },[authUser]);
+
+      const uid=authUser?.id;
+
+      // Sincroniza com Supabase sempre que dados mudam
+      const syncCloud=useCallback(async(patch)=>{
+        if(!uid)return;
+        await saveToCloud(uid,patch);
+      },[uid]);
+
+      const showToast=useCallback((msg,type="ok")=>{setToast({msg,type});setTimeout(()=>setToast(null),3000);},[]);
+      const toggleDark=useCallback(()=>setDark(d=>{localStorage.setItem("sas_dark",JSON.stringify(!d));return !d;}),[]);
+      const saveProfile=useCallback(p=>{setProfile(p);setPage("dashboard");},[]);
+      const nav=useCallback((p,param=null)=>{setPage(p);setPageParam(param);setSideOpen(false);},[]);
+      const signOut=useCallback(async()=>{await SB.auth.signOut();setAuthUser(null);setProfile(null);setPage("splash");setSasData({});setSasConts({});setSasPlan({});setGoals([]);setNotes({});setMedals([]);setStreak(0);setErrors([]);setActivity({});},[]);
+
+      const saveSasEntries=useCallback((sasId,allEntries)=>{
+        setSasData(prev=>{const next={...prev,[sasId]:{...(prev[sasId]||{}),...allEntries}};syncCloud({sas_data:next});return next;});
+      },[syncCloud]);
+      const deleteSas=useCallback(id=>{setSasData(prev=>{const n={...prev};delete n[id];syncCloud({sas_data:n});return n;});},[syncCloud]);
+      const saveSasConts=useCallback((sasId,obj)=>{setSasConts(prev=>{const n={...prev,[sasId]:obj};syncCloud({sas_conts:n});return n;});},[syncCloud]);
+      const saveSasPlan=useCallback((sasId,obj)=>{setSasPlan(prev=>{const n={...prev,[sasId]:obj};syncCloud({sas_plan:n});return n;});},[syncCloud]);
+      const saveGoals=useCallback(g=>{setGoals(g);syncCloud({goals:g});},[syncCloud]);
+      const saveNotes=useCallback(n=>{setNotes(n);syncCloud({notes:n});},[syncCloud]);
+      const saveMedals=useCallback(m=>{setMedals(m);syncCloud({medals:m});},[syncCloud]);
+      const saveErrors=useCallback(e=>{setErrors(e);syncCloud({errors:e});},[syncCloud]);
+      const addActivity=useCallback((pts=1)=>{
+        const today=new Date().toISOString().split("T")[0];
+        setActivity(prev=>{const n={...prev,[today]:(prev[today]||0)+pts};syncCloud({activity:n});return n;});
+      },[syncCloud]);
+
+      const getSubjectRows=useCallback((subject,trimester=null)=>{
+        const rows=[];
+        FRIDAYS.forEach(f=>{
+          if(trimester&&f.trimester!==trimester)return;
+          const e=sasData[f.id]?.[subject];
+          if(!e)return;
+          const contents=sasConts[f.id]?.[subject]||[];
+          rows.push({sasId:f.id,label:`SAS ${f.id}`,date:f.date,display:f.display,
+                     score:e.score,questions:e.questions||[false,false,false,false],
+                     attested:e.attested,contents});
+        });
+        return rows;
+      },[sasData,sasConts]);
+
+      const getSubjectRowsWithDiscard=useCallback((subject,trimester=null)=>applyDiscard(getSubjectRows(subject,trimester)),[getSubjectRows]);
+
+      const getSubjectAvg=useCallback((subject,trimester=null)=>{
+        const rows=getSubjectRowsWithDiscard(subject,trimester);
+        const valid=rows.filter(r=>!r.discarded).map(r=>r.score);
+        return valid.length?avg(valid):null;
+      },[getSubjectRowsWithDiscard]);
+
+      const getContents=useCallback(subject=>{
+        const set=new Set(CONTENT_BANK[subject]||[]);
+        Object.values(sasConts).forEach(subs=>(subs[subject]||[]).forEach(c=>set.add(c)));
+        Object.values(sasPlan).forEach(subs=>(subs[subject]||[]).forEach(c=>set.add(c)));
+        return Array.from(set);
+      },[sasConts,sasPlan]);
+
+      useEffect(()=>{
+        if(!ready)return;
+        const earned=new Set(medals.map(m=>m.id));
+        const newM=[...medals];
+        const grant=id=>{if(!earned.has(id)){earned.add(id);newM.push({id,date:new Date().toLocaleDateString("pt-BR")});}};
+        if(Object.keys(sasData).length>0)grant("first_sas");
+        ALL_SUBJECTS.forEach(s=>{
+          const rows=getSubjectRows(s);
+          for(let i=1;i<rows.length;i++)if(rows[i].score-rows[i-1].score>=25)grant("big_jump");
+        });
+        const allAvgs=ALL_SUBJECTS.map(s=>getSubjectAvg(s)).filter(a=>a!==null);
+        if(allAvgs.length===10&&allAvgs.every(a=>a>=80))grant("all_b");
+        if(Object.values(notes).reduce((s,a)=>s+a.length,0)>=10)grant("notebooks10");
+        if(errors.filter(e=>e.chosen>=0).length>=50)grant("train50");
+        if(newM.length!==medals.length)saveMedals(newM);
+      },[sasData,notes,errors,ready]);
+
+      const theme=useMemo(()=>({
+        dark,
+        bg:    dark?"bg-gray-950":"bg-slate-50",
+        card:  dark?"bg-gray-900 border-gray-800":"bg-white border-slate-200",
+        text:  dark?"text-gray-100":"text-gray-900",
+        muted: dark?"text-gray-400":"text-gray-500",
+        input: dark?"bg-gray-800 border-gray-700 text-white placeholder-gray-500":"bg-slate-100 border-slate-300 text-gray-800 placeholder-gray-400",
+        sub:   dark?"bg-gray-800":"bg-slate-50",
+        hover: dark?"hover:bg-gray-800":"hover:bg-slate-100",
+        divider:dark?"border-gray-800":"border-slate-200",
+        sidebar:dark?"bg-gray-900/95 border-gray-800":"bg-white/95 border-slate-200",
+      }),[dark]);
+
+      if(!ready)return(
+        <div className="min-h-screen bg-gray-950 flex items-center justify-center">
+          <div className="text-center">
+            <div className="w-14 h-14 border-4 border-cyan-500 border-t-transparent rounded-full animate-spin mx-auto mb-4"/>
+            <p className="text-cyan-400 font-mono text-sm">SAS Performance carregando…</p>
+          </div>
+        </div>
+      );
+
+      const ctx={
+        theme,profile,sasData,sasConts,sasPlan,goals,notes,medals,streak,activity,errors,pageParam,
+        saveProfile,saveSasEntries,deleteSas,saveSasConts,saveSasPlan,
+        saveGoals,saveNotes,saveMedals,saveErrors,addActivity,showToast,signOut,
+        getSubjectRows,getSubjectRowsWithDiscard,getSubjectAvg,getContents,
+        nav,toggleDark,
+      };
+
+      const PAGES={
+        splash:     <Splash     ctx={ctx}/>,
+        dashboard:  <Dashboard  ctx={ctx}/>,
+        register:   <Register   ctx={ctx}/>,
+        timeline:   <Timeline   ctx={ctx}/>,
+        planning:   <PlanningPage ctx={ctx}/>,
+        subjects:   <Subjects   ctx={ctx}/>,
+        subject:    <SubjectDetail ctx={ctx}/>,
+        analysis:   <Analysis   ctx={ctx}/>,
+        wrapped:    <YearWrapped ctx={ctx}/>,
+        train:      <ErrorBoundary><TrainContent ctx={ctx}/></ErrorBoundary>,
+        errorspage: <ErrorsPage ctx={ctx}/>,
+        notebooks:  <Notebooks  ctx={ctx}/>,
+        revisions:  <Revisions  ctx={ctx}/>,
+        goals:      <Goals      ctx={ctx}/>,
+        medals:     <Medals     ctx={ctx}/>,
+        simulator:  <Simulator  ctx={ctx}/>,
+        ai:         <AIChat     ctx={ctx}/>,
+      };
+
+      if(!authUser)return <AuthScreen/>;
+      if(page==="splash")return PAGES.splash;
+
+      return(
+        <div className={`min-h-screen ${theme.bg} ${theme.text} flex`} style={{fontFamily:"'Segoe UI',system-ui,sans-serif"}}>
+          {sideOpen&&<div className="fixed inset-0 bg-black/60 z-40 md:hidden" onClick={()=>setSideOpen(false)}/>}
+          <Sidebar ctx={ctx} page={page} open={sideOpen} onClose={()=>setSideOpen(false)}/>
+          <div className="flex-1 min-w-0 md:ml-56 flex flex-col">
+            <TopBar ctx={ctx} page={page} onMenu={()=>setSideOpen(o=>!o)}/>
+            <main className="flex-1 pt-14 pb-20 md:pb-8 overflow-auto">
+              {PAGES[page]??PAGES.dashboard}
+            </main>
+            <MobileNav ctx={ctx} page={page}/>
+          </div>
+          {toast&&<Toast toast={toast}/>}
+        </div>
+      );
+    }
+
+    // ════════════════════════════════════
+    //  LAYOUT
+    // ════════════════════════════════════
+    const Sidebar=memo(({ctx,page,open,onClose})=>{
+      const {theme:{dark,sidebar,text,muted,divider},nav,profile,streak,toggleDark}=ctx;
+      return(
+        <aside className={`fixed left-0 top-0 bottom-0 w-56 z-50 border-r flex flex-col backdrop-blur-xl transition-transform duration-300 ${sidebar} ${open?"translate-x-0":"-translate-x-full"} md:translate-x-0`}
+          style={{borderColor:dark?"#1f2937":"#e2e8f0"}}>
+          <div className={`px-4 py-5 border-b`} style={{borderColor:dark?"#1f2937":"#e2e8f0"}}>
+            <button onClick={()=>nav("dashboard")} className="font-black text-lg leading-none">
+              <span className="text-cyan-400">SAS</span><span className={text}> Perf.</span>
+            </button>
+            {profile&&<p className={`text-xs ${muted} mt-1 truncate`}>{profile.name.split(" ")[0]} · {profile.turma}</p>}
+            {streak>1&&<span className="text-orange-400 text-xs font-bold">🔥 {streak} dias</span>}
+          </div>
+          <nav className="flex-1 overflow-y-auto py-3 px-2">
+            {SIDEBAR_GROUPS.map(gid=>{
+              const items=SIDEBAR.filter(i=>i.group===gid);
+              const label=GROUP_LABELS[gid];
+              return(
+                <div key={gid} className="mb-3">
+                  {label&&<p className={`text-[10px] font-bold uppercase tracking-widest ${muted} px-3 mb-1`}>{label}</p>}
+                  {items.map(i=>(
+                    <button key={i.id} onClick={()=>nav(i.id)}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-medium transition-all"
+                      style={{color:page===i.id?"#22d3ee":dark?"#9ca3af":"#6b7280",background:page===i.id?(dark?"rgba(6,182,212,0.12)":"rgba(6,182,212,0.08)"):"transparent"}}>
+                      <span className="text-base">{i.icon}</span>
+                      <span className="truncate">{i.label}</span>
+                    </button>
+                  ))}
+                </div>
+              );
+            })}
+          </nav>
+          <div className={`px-4 py-4 border-t`} style={{borderColor:dark?"#1f2937":"#e2e8f0"}}>
+            <button onClick={toggleDark} className={`w-full flex items-center gap-2 px-3 py-2 rounded-xl text-sm ${dark?"text-gray-400 hover:bg-gray-800":"text-gray-500 hover:bg-slate-100"} transition-colors`}>
+              <span>{dark?"☀️":"🌙"}</span><span>{dark?"Modo Claro":"Modo Escuro"}</span>
+            </button>
+            <button onClick={()=>ctx.signOut()} className={`w-full flex items-center gap-2 px-3 py-2 rounded-xl text-sm text-red-400 hover:bg-red-900/20 transition-colors`}>
+              <span>🚪</span><span>Sair</span>
+            </button>
+          </div>
+        </aside>
+      );
+    });
+
+    const TopBar=memo(({ctx,page,onMenu})=>{
+      const {theme:{dark,text,muted}}=ctx;
+      const item=SIDEBAR.find(i=>i.id===page);
+      return(
+        <header className={`fixed top-0 right-0 left-0 md:left-56 z-30 h-14 border-b flex items-center px-4 gap-3 backdrop-blur-xl ${dark?"bg-gray-950/90 border-gray-800":"bg-white/90 border-slate-200"}`}>
+          <button onClick={onMenu} className={`md:hidden text-xl ${muted}`}>☰</button>
+          <h1 className={`font-semibold text-sm ${text}`}>{item?item.icon+" "+item.label:"SAS Performance"}</h1>
+        </header>
+      );
+    });
+
+    const MobileNav=memo(({ctx,page})=>{
+      const {theme:{dark},nav}=ctx;
+      const items=SIDEBAR.filter(i=>["dashboard","register","subjects","train","ai"].includes(i.id));
+      return(
+        <div className={`fixed bottom-0 left-0 right-0 md:hidden border-t z-50 ${dark?"bg-gray-950 border-gray-800":"bg-white border-slate-200"}`}>
+          <div className="flex">
+            {items.map(i=>(
+              <button key={i.id} onClick={()=>nav(i.id)}
+                className={`flex-1 py-3 flex flex-col items-center gap-0.5 text-[10px] font-medium transition-colors ${page===i.id?"text-cyan-400":dark?"text-gray-500":"text-gray-400"}`}>
+                <span className="text-xl">{i.icon}</span>{i.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      );
+    });
+
+    // ════════════════════════════════════
+    //  SPLASH
+    // ════════════════════════════════════
+    function Splash({ctx}){
+      const {saveProfile}=ctx;
+      const [name,setName]=useState("");
+      const [serie,setSerie]=useState("");
+      const [turma,setTurma]=useState("");
+      return(
+        <div className="min-h-screen bg-gray-950 flex items-center justify-center p-6">
+          <div className="w-full max-w-md">
+            <div className="text-center mb-10">
+              <div className="text-7xl mb-4">🎓</div>
+              <h1 className="text-5xl font-black text-white tracking-tight">SAS<span className="text-cyan-400"> Performance</span></h1>
+              <p className="text-gray-400 mt-2 text-sm">Consultor Inteligente de Desempenho Escolar</p>
+              <p className="text-gray-600 text-xs mt-1">Colégio Sinodal São Leopoldo · 2026</p>
+            </div>
+            <div className="bg-gray-900 border border-gray-800 rounded-2xl p-8 space-y-5">
+              <div>
+                <label className="text-gray-300 text-sm font-medium block mb-2">Seu nome completo</label>
+                <input value={name} onChange={e=>setName(e.target.value)} placeholder="Ex: João Silva"
+                  className="w-full bg-gray-800 border border-gray-700 rounded-xl px-4 py-3 text-white placeholder-gray-500 focus:outline-none focus:border-cyan-500 transition-colors"/>
+              </div>
+              <div>
+                <label className="text-gray-300 text-sm font-medium block mb-2">Série</label>
+                <select value={serie} onChange={e=>{setSerie(e.target.value);setTurma("");}} className="w-full bg-gray-800 border border-gray-700 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-cyan-500">
+                  <option value="">Selecione…</option>
+                  {Object.keys(TURMAS).map(s=><option key={s}>{s}</option>)}
+                </select>
+              </div>
+              {serie&&(
+                <div>
+                  <label className="text-gray-300 text-sm font-medium block mb-2">Turma</label>
+                  <div className="flex gap-3 flex-wrap">
+                    {TURMAS[serie].map(t=><button key={t} onClick={()=>setTurma(t)} className={`px-6 py-2 rounded-xl font-bold transition-all ${turma===t?"bg-cyan-500 text-white":"bg-gray-800 text-gray-300 hover:bg-gray-700"}`}>{t}</button>)}
+                  </div>
+                </div>
+              )}
+              <button onClick={()=>saveProfile({name:name.trim(),serie,turma,year:2026})} disabled={!name.trim()||!serie||!turma}
+                className="w-full bg-cyan-500 hover:bg-cyan-400 disabled:opacity-30 text-white font-bold py-4 rounded-xl text-lg transition-all active:scale-95">
+                Começar →
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // ════════════════════════════════════
+    //  DASHBOARD
+    // ════════════════════════════════════
+    function Dashboard({ctx}){
+      const {theme:{dark,card,text,muted,sub,divider},profile,sasData,goals,streak,
+             getSubjectAvg,getSubjectRows,getSubjectRowsWithDiscard,nav,sasConts}=ctx;
+      const [tri,setTri]=useState(1);
+
+      const ranking=useMemo(()=>ALL_SUBJECTS
+        .map(s=>({name:s,avg:getSubjectAvg(s,tri||null)}))
+        .filter(s=>s.avg!==null)
+        .sort((a,b)=>b.avg-a.avg)
+      ,[tri,getSubjectAvg]);
+
+      const overallAvg=ranking.length?avg(ranking.map(s=>s.avg)):null;
+      const oc=overallAvg!==null?CONCEPT.get(overallAvg):null;
+      const next=overallAvg!==null?CONCEPT.next(overallAvg):null;
+      const nextFri=FRIDAYS.find(f=>new Date(f.date)>new Date());
+
+      const insights=useMemo(()=>{
+        const msgs=[];
+        if(!ranking.length)return["Registre seu primeiro SAS para ver análises! 🚀"];
+        const best=ranking[0],worst=ranking[ranking.length-1];
+        msgs.push(`🏆 Matéria mais forte: **${best.name}** (${best.avg.toFixed(1)})`);
+        if(worst.avg<65)msgs.push(`⚠️ **${worst.name}** abaixo do esperado — média ${worst.avg.toFixed(1)}`);
+        if(next)msgs.push(`📈 Faltam **${next.diff} pts** na média para atingir **${next.label}**`);
+        ALL_SUBJECTS.forEach(s=>{
+          const rows=getSubjectRowsWithDiscard(s).filter(r=>!r.discarded);
+          if(rows.length>=4){
+            const f2=avg(rows.slice(0,2).map(r=>r.score)),l2=avg(rows.slice(-2).map(r=>r.score));
+            if(l2-f2>=20)msgs.push(`📊 Você evoluiu **${(l2-f2).toFixed(0)} pts** em ${s}!`);
+          }
+        });
+        const instable=ALL_SUBJECTS.map(s=>{const sc=getSubjectRowsWithDiscard(s).filter(r=>!r.discarded).map(r=>r.score);return{name:s,sd:sc.length>=3?stddev(sc):0};}).sort((a,b)=>b.sd-a.sd)[0];
+        if(instable?.sd>15)msgs.push(`📉 **${instable.name}** é sua matéria mais instável (σ=${instable.sd.toFixed(1)})`);
+        return msgs.slice(0,4);
+      },[ranking,next,getSubjectRowsWithDiscard]);
+
+      const goalAlerts=goals.filter(g=>{ const c=getSubjectAvg(g.subject,g.trimester); return c!==null&&c<g.target; }).slice(0,2);
+
+      const recentContents=useMemo(()=>{
+        const all=[];
+        const sortedIds=[...Object.keys(sasConts)].sort((a,b)=>+b-+a).slice(0,4);
+        sortedIds.forEach(id=>{
+          Object.entries(sasConts[id]||{}).forEach(([subj,cts])=>{
+            cts.slice(0,2).forEach(c=>all.push({subject:subj,content:c,sasId:id}));
+          });
+        });
+        return all.slice(0,6);
+      },[sasConts]);
+
+      const motive=useMemo(()=>{
+        if(!overallAvg)return"Registre seu primeiro SAS para começar! 🚀";
+        if(overallAvg>=95)return"Incrível! Você está no conceito MB! 🏆";
+        if(overallAvg>=80)return`Excelente! Só mais ${next?.diff} pts para MB! 💎`;
+        if(overallAvg>=65)return`Bom trabalho! +${next?.diff} pts para o B! 📈`;
+        return`Vamos lá! +${next?.diff} pts para o próximo conceito! 💪`;
+      },[overallAvg,next]);
+
+      return(
+        <div className="max-w-5xl mx-auto px-4 py-6 space-y-5">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div>
+              <h2 className={`text-2xl font-black ${text}`}>Olá, {profile?.name?.split(" ")[0]} 👋</h2>
+              <p className={`text-sm ${muted}`}>{profile?.serie} · Turma {profile?.turma}</p>
+            </div>
+            <div className="flex gap-1.5">
+              {[1,2,3].map(t=>(
+                <button key={t} onClick={()=>setTri(t===tri?null:t)}
+                  className={`px-3 py-1.5 rounded-xl text-sm font-semibold transition-all ${tri===t?"bg-cyan-500 text-white":dark?"bg-gray-800 text-gray-300 hover:bg-gray-700":"bg-white border border-slate-200 text-gray-600 hover:bg-slate-50"}`}>
+                  {t}º Tri
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className={`rounded-2xl px-5 py-3 text-sm font-medium ${dark?"bg-cyan-500/10 border border-cyan-500/20 text-cyan-300":"bg-cyan-50 border border-cyan-200 text-cyan-700"}`}>
+            ✨ {motive}
+          </div>
+
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            {[
+              {icon:"📊",label:"Média Geral",    val:overallAvg?.toFixed(1)||"—",  sub2:oc?`Conceito ${oc}`:"—",  c:"#22d3ee"},
+              {icon:"✅",label:"SAS Feitos",     val:Object.keys(sasData).length,    sub2:"registrados",              c:"#10b981"},
+              {icon:"📅",label:"Próximo SAS",    val:nextFri?.display||"—",          sub2:`SAS ${nextFri?.id||""}`,   c:"#a855f7"},
+              {icon:"🔥",label:"Sequência",      val:streak>0?`${streak}d`:"—",      sub2:"dias seguidos",            c:"#f97316"},
+            ].map(k=>(
+              <div key={k.label} className={`${card} border rounded-2xl p-4 transition-all hover:scale-[1.02]`}>
+                <div className="text-xl mb-1">{k.icon}</div>
+                <div className={`text-xs ${muted} mb-1`}>{k.label}</div>
+                <div className="text-2xl font-black" style={{color:k.c}}>{k.val}</div>
+                <div className={`text-xs ${muted} mt-0.5`}>{k.sub2}</div>
+              </div>
+            ))}
+          </div>
+
+          {overallAvg!==null&&(
+            <div className={`${card} border rounded-2xl p-5`}>
+              <div className="flex items-center justify-between mb-3">
+                <h3 className={`font-bold ${text}`}>🎯 Progresso para MB</h3>
+                <Pill concept={oc}/>
+              </div>
+              <div className={`h-3 rounded-full ${dark?"bg-gray-800":"bg-slate-200"} overflow-hidden`}>
+                <div className="h-full rounded-full transition-all duration-700 bg-gradient-to-r from-cyan-500 to-emerald-500"
+                     style={{width:`${Math.min(100,overallAvg)}%`}}/>
+              </div>
+              <div className="flex justify-between text-xs mt-2">
+                {["0","S·50","R·65","B·80","MB·95","100"].map(l=><span key={l} className={muted}>{l}</span>)}
+              </div>
+              {next&&<p className={`text-xs ${muted} mt-2`}>Faltam <span className="text-cyan-400 font-bold">{next.diff} pts</span> para <span className="font-bold">{next.label}</span></p>}
+            </div>
+          )}
+
+          <div className={`${card} border rounded-2xl p-5`}>
+            <SectionHeader icon="🧠" title="Insights Automáticos" text={text} muted={muted} action="Ver Análises →" onAction={()=>nav("analysis")}/>
+            <div className="space-y-2">
+              {insights.map((msg,i)=>(
+                <div key={i} className={`text-sm ${dark?"bg-gray-800":"bg-slate-50"} rounded-xl px-4 py-2.5`}>
+                  <BoldText msg={msg} text={text} muted={muted}/>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid md:grid-cols-2 gap-4">
+            {ranking.length>0&&(
+              <div className={`${card} border rounded-2xl p-5`}>
+                <SectionHeader icon="🏆" title="Ranking" text={text} muted={muted} action="Ver tudo →" onAction={()=>nav("subjects")}/>
+                <div className="space-y-2">
+                  {ranking.slice(0,6).map((s,i)=>(
+                    <button key={s.name} onClick={()=>nav("subject",s.name)}
+                      className={`w-full flex items-center gap-2 p-2 rounded-xl ${dark?"hover:bg-gray-800":"hover:bg-slate-50"} transition-colors`}>
+                      <span className={`w-5 text-xs font-black ${i===0?"text-amber-400":i===1?"text-gray-300":i===2?"text-orange-500":muted}`}>{i+1}</span>
+                      <span className={`flex-1 text-sm text-left ${text}`}>{s.name}</span>
+                      <div className="w-20 h-1.5 rounded-full bg-gray-700 overflow-hidden">
+                        <div className="h-full rounded-full" style={{width:`${s.avg}%`,background:CONCEPT.color(CONCEPT.get(s.avg))}}/>
+                      </div>
+                      <span className={`text-xs font-bold w-7 ${muted}`}>{s.avg.toFixed(0)}</span>
+                      <Pill concept={CONCEPT.get(s.avg)} small/>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            <div className={`${card} border rounded-2xl p-5`}>
+              <SectionHeader icon="📅" title="Atividade 2026" text={text} muted={muted}/>
+              <div className="flex flex-wrap gap-1.5">
+                {FRIDAYS.slice(0,28).map(f=>{
+                  const entries=sasData[f.id]||{};
+                  const scores=Object.values(entries).map(e=>e.score);
+                  const m=scores.length?avg(scores):null;
+                  const c=m===null?(dark?"#1f2937":"#e2e8f0"):m>=80?"#10b981":m>=65?"#3b82f6":m>=50?"#eab308":"#ef4444";
+                  return(
+                    <div key={f.id} title={`SAS ${f.id}·${f.display}: ${m?.toFixed(0)||"—"}`}
+                      className="w-7 h-7 rounded-md flex items-center justify-center cursor-default hover:scale-125 transition-transform"
+                      style={{background:c}}>
+                      <span style={{fontSize:"8px",color:"rgba(255,255,255,0.85)",fontWeight:"bold"}}>{f.id}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          {goalAlerts.length>0&&(
+            <div className={`${card} border border-amber-500/30 rounded-2xl p-5`}>
+              <h3 className="font-bold text-amber-400 mb-3">⚠️ Metas em Atenção</h3>
+              {goalAlerts.map(g=>{
+                const cur=getSubjectAvg(g.subject,g.trimester);
+                return(
+                  <div key={g.id} className="mb-2">
+                    <div className="flex justify-between text-sm mb-1">
+                      <span className={text}>{g.subject}</span>
+                      <span className={muted}>{cur?.toFixed(1)||"—"} / {g.target}</span>
+                    </div>
+                    <div className={`h-1.5 rounded-full ${dark?"bg-gray-800":"bg-slate-200"} overflow-hidden`}>
+                      <div className="h-full rounded-full bg-amber-400" style={{width:`${Math.min(100,(cur||0)/g.target*100)}%`}}/>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {recentContents.length>0&&(
+            <div className={`${card} border rounded-2xl p-5`}>
+              <SectionHeader icon="📚" title="Conteúdos Recentes" text={text} muted={muted} action="Treinar →" onAction={()=>nav("train")}/>
+              <div className="flex gap-2 overflow-x-auto pb-1">
+                {recentContents.map((c,i)=>(
+                  <button key={i} onClick={()=>nav("train")}
+                    className={`shrink-0 px-4 py-3 rounded-xl text-sm font-medium border transition-all hover:scale-105 ${dark?"bg-gray-800 border-gray-700 text-gray-200":"bg-white border-slate-200 text-gray-700"}`}>
+                    <div className="text-lg mb-0.5">⚡</div>
+                    <div className="font-semibold">{c.content}</div>
+                    <div className={`text-xs ${muted}`}>{c.subject}</div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    // ════════════════════════════════════
+    //  REGISTER SAS
+    // ════════════════════════════════════
+    function Register({ctx}){
+      const {theme:{dark,card,text,muted,input,sub},sasData,sasConts,sasPlan,
+             saveSasEntries,saveSasConts,deleteSas,nav,showToast,addActivity}=ctx;      const [selFri,setSelFri]=useState(null);
+      const [attested,setAttested]=useState(false);
+      const [representation,setRepresentation]=useState(false);
+      const [acertos,setAcertos]=useState({});
+      const [perConts,setPerConts]=useState({});
+
+      const selectFri=useCallback(f=>{
+        setSelFri(f);setAttested(false);setRepresentation(false);
+        const existing=sasData[f.id]||{};
+        const existingC=sasConts[f.id]||{};
+        const planC=sasPlan[f.id]||{};
+        const a={},c={};
+        getSubjectsForType(f.type).forEach(s=>{
+          // suporte ao formato antigo (questions[]) e novo (acertos)
+          const e=existing[s];
+          if(e?.acertos!=null) a[s]=e.acertos;
+          else if(e?.questions) a[s]=e.questions.filter(Boolean).length;
+          else a[s]=null;
+          c[s]=(existingC[s]||planC[s]||[]).join(", ");
+        });
+        setAcertos(a);setPerConts(c);
+      },[sasData,sasConts,sasPlan]);
+
+      const handleSave=useCallback(()=>{
+        if(!selFri)return;
+        const subjects=getSubjectsForType(selFri.type);
+        const allEntries={},allConts={};
+        subjects.forEach(s=>{
+          const ac=attested?0:(acertos[s]??0);
+          allEntries[s]={score:ac*25,acertos:ac,attested,representation,date:selFri.date};
+          allConts[s]=perConts[s]?.split(/[,;\n]+/).map(c=>c.trim()).filter(Boolean)||[];
+        });
+        saveSasEntries(selFri.id,allEntries);
+        saveSasConts(selFri.id,allConts);
+        addActivity(3);
+        showToast(`SAS ${selFri.id} salvo! ✅`);
+        nav("dashboard");
+      },[selFri,attested,acertos,perConts,saveSasEntries,saveSasConts,addActivity,nav,showToast]);
+
+      const grouped=useMemo(()=>{
+        const g={};
+        FRIDAYS.slice(0,36).forEach(f=>{if(!g[f.trimester])g[f.trimester]=[];g[f.trimester].push(f);});
+        return g;
+      },[]);
+
+      const allFilled=selFri&&getSubjectsForType(selFri.type).every(s=>attested||representation||acertos[s]!=null);
+
+      return(
+        <div className="max-w-5xl mx-auto px-4 py-6">
+          <SectionHeader icon="✏️" title="Registrar SAS" text={ctx.theme.text} muted={ctx.theme.muted}/>
+          <div className="grid md:grid-cols-[260px_1fr] gap-5">
+            <div className="space-y-4">
+              {Object.entries(grouped).map(([tri,fridays])=>(
+                <div key={tri}>
+                  <p className={`text-xs font-bold uppercase tracking-wider ${ctx.theme.muted} mb-2`}>{tri}º Trimestre</p>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {fridays.map(f=>{
+                      const done=Object.keys(sasData[f.id]||{}).length>0;
+                      const isSel=selFri?.id===f.id;
+                      return(
+                        <button key={f.id} onClick={()=>selectFri(f)}
+                          className={`p-2 rounded-xl text-center border text-xs transition-all
+                            ${isSel?"border-cyan-500 bg-cyan-500/10":done?`border-emerald-700 ${dark?"bg-emerald-900/20":"bg-emerald-50"}`:dark?"border-gray-800 bg-gray-900 hover:border-gray-700":"border-slate-200 bg-white hover:border-slate-300"}`}>
+                          <div className={`font-bold ${isSel?"text-cyan-400":ctx.theme.text}`}>SAS {f.id}</div>
+                          <div className={ctx.theme.muted+" text-[10px]"}>{f.display}</div>
+                          <div className={`text-[10px] ${f.type==="odd"?"text-purple-400":"text-cyan-400"}`}>{f.type==="odd"?"Ím":"Par"}</div>
+                          {done&&<div className="text-emerald-400 text-[10px]">✓</div>}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {selFri?(
+              <div className={`${card} border rounded-2xl p-5 space-y-4`}>
+                <div className="flex items-start justify-between">
+                  <div>
+                    <h3 className={`font-black text-xl ${text}`}>SAS {selFri.id}</h3>
+                    <p className={`text-xs ${muted}`}>{selFri.display}/2026 · {selFri.type==="odd"?"Ímpar":"Par"} · {selFri.trimester}º Tri</p>
+                  </div>
+                  {Object.keys(sasData[selFri.id]||{}).length>0&&(
+                    <button onClick={()=>{deleteSas(selFri.id);showToast("Removido.","err");setSelFri(null);}} className="text-red-400 text-xs hover:underline">Excluir</button>
+                  )}
+                </div>
+                <label className={`flex items-center gap-3 p-3 rounded-xl cursor-pointer ${dark?"bg-amber-900/20 border border-amber-700/30":"bg-amber-50 border border-amber-200"}`}>
+                  <input type="checkbox" checked={attested} onChange={e=>{setAttested(e.target.checked);if(e.target.checked)setRepresentation(false);}} className="w-4 h-4 accent-amber-400"/>
+                  <div>
+                    <div className="text-amber-400 font-semibold text-sm">🏥 Atestado Médico</div>
+                    <div className={`text-xs ${muted}`}>Notas = 0 · consome o descarte do trimestre</div>
+                  </div>
+                </label>
+                <label className={`flex items-center gap-3 p-3 rounded-xl cursor-pointer ${dark?"bg-blue-900/20 border border-blue-700/30":"bg-blue-50 border border-blue-200"}`}>
+                  <input type="checkbox" checked={representation} onChange={e=>{setRepresentation(e.target.checked);if(e.target.checked)setAttested(false);}} className="w-4 h-4 accent-blue-400"/>
+                  <div>
+                    <div className="text-blue-400 font-semibold text-sm">🏅 Representação Escolar</div>
+                    <div className={`text-xs ${muted}`}>Descarte extra · você ainda mantém o descarte da menor nota</div>
+                  </div>
+                </label>
+
+                {/* Resumo rápido das notas */}
+                {!attested&&!representation&&(
+                  <div className={`${sub} rounded-xl p-3 flex flex-wrap gap-2`}>
+                    {getSubjectsForType(selFri.type).map(s=>{
+                      const sc=(acertos[s]??null)*25;
+                      const con=CONCEPT.get(acertos[s]!=null?sc:null);
+                      return(
+                        <div key={s} className="text-center">
+                          <div className={`text-[10px] ${muted} mb-0.5`}>{s.slice(0,4)}</div>
+                          <div className="text-sm font-black" style={{color:acertos[s]!=null?CONCEPT.color(con):"#374151"}}>{acertos[s]!=null?sc:"—"}</div>
+                        </div>
+                      );
+                    })}
+                    <div className="text-center ml-auto">
+                      <div className={`text-[10px] ${muted} mb-0.5`}>Média</div>
+                      <div className="text-sm font-black text-cyan-400">
+                        {getSubjectsForType(selFri.type).every(s=>acertos[s]!=null)
+                          ? Math.round(getSubjectsForType(selFri.type).reduce((sum,s)=>sum+(acertos[s]*25),0)/getSubjectsForType(selFri.type).length)
+                          : "—"}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                <div className="space-y-3">
+                  {getSubjectsForType(selFri.type).map(subj=>{
+                    const val=acertos[subj];
+                    const disabled=attested||representation;
+                    const sc=disabled?null:val!=null?val*25:null;
+                    const con=CONCEPT.get(sc);
+                    return(
+                      <div key={subj} className={`p-4 rounded-xl border ${dark?"bg-gray-800 border-gray-700":"bg-slate-50 border-slate-200"} ${disabled?"opacity-50":""}`}>
+                        <div className="flex items-center justify-between mb-3">
+                          <span className={`font-semibold text-sm ${text}`}>{subj}</span>
+                          <div className="flex items-center gap-2">
+                            {sc!=null&&<span className="text-lg font-black" style={{color:CONCEPT.color(con)}}>{sc}</span>}
+                            {con&&<Pill concept={con} small/>}
+                            {representation&&<span className="text-xs text-blue-400 font-bold">🏅 Representação</span>}
+                            {/* Botão treinar matéria */}
+                            <button
+                              onClick={()=>{
+                                const conts=perConts[subj]?.split(/[,;\n]+/).map(c=>c.trim()).filter(Boolean)||[];
+                                nav("train",{subject:subj,content:conts[0]||"",sessionSize:5,autostart:true});
+                              }}
+                              title="Treinar esta matéria"
+                              className="ml-1 flex items-center gap-1 text-[10px] px-2 py-1 rounded-lg bg-cyan-500/15 text-cyan-400 border border-cyan-500/30 hover:bg-cyan-500/25 transition-all font-bold">
+                              ⚡ Treinar
+                            </button>
+                          </div>
+                        </div>
+                        {/* 0-4 acertos selector */}
+                        <div className="flex gap-2 mb-3">
+                          {[0,1,2,3,4].map(n=>(
+                            <button key={n} onClick={()=>!disabled&&setAcertos(a=>({...a,[subj]:n}))} disabled={disabled}
+                              className={`flex-1 py-2.5 rounded-xl text-sm font-bold border transition-all
+                                ${disabled?"opacity-40 cursor-not-allowed":"cursor-pointer"}
+                                ${!disabled&&val===n?"text-white border-transparent":dark?"bg-gray-900 border-gray-700 text-gray-400":"bg-white border-slate-300 text-gray-400"}`}
+                              style={!disabled&&val===n?{background:CONCEPT.color(CONCEPT.get(n*25))}:{}}>
+                              {n}
+                            </button>
+                          ))}
+                        </div>
+                        <p className={`text-[10px] ${muted} text-center mb-3`}>acertos → nota: {val!=null&&!disabled?val*25:"—"}</p>
+                        <div>
+                          <label className={`text-xs ${muted} mb-1 block`}>Conteúdos cobrados <span className="opacity-60">(separe por vírgula)</span></label>
+                          <textarea value={perConts[subj]||""}
+                            onChange={e=>setPerConts(p=>({...p,[subj]:e.target.value}))}
+                            rows={2} className={`w-full text-xs px-3 py-2 rounded-lg border focus:outline-none focus:border-cyan-500 resize-none ${input}`}
+                            placeholder={`Ex: ${(CONTENT_BANK[subj]||[]).slice(0,3).join(", ")}`}/>
+                          <div className="flex flex-wrap gap-1 mt-1">
+                            {(CONTENT_BANK[subj]||[]).slice(0,5)
+                              .filter(c=>!(perConts[subj]||"").includes(c))
+                              .map(c=>(
+                              <button key={c} onClick={()=>setPerConts(p=>({...p,[subj]:p[subj]?p[subj]+", "+c:c}))}
+                                className={`text-[10px] px-2 py-0.5 rounded-full border transition-colors ${dark?"border-gray-600 text-gray-500 hover:border-cyan-500 hover:text-cyan-400":"border-slate-300 text-gray-400 hover:border-cyan-400 hover:text-cyan-500"}`}>
+                                +{c.split(" ")[0]}
+                              </button>
+                            ))}
+                          </div>
+                          {/* Botões treinar por conteúdo */}
+                          {perConts[subj]&&(
+                            <div className="mt-2 pt-2 border-t border-dashed" style={{borderColor:dark?"#374151":"#e2e8f0"}}>
+                              <p className={`text-[10px] ${muted} mb-1.5`}>⚡ Treinar conteúdo:</p>
+                              <div className="flex flex-wrap gap-1.5">
+                                {perConts[subj].split(/[,;\n]+/).map(c=>c.trim()).filter(Boolean).map(c=>(
+                                  <button key={c} onClick={()=>nav("train",{subject:subj,content:c,sessionSize:5,autostart:true})}
+                                    className="text-[10px] px-2.5 py-1 rounded-lg bg-cyan-500/15 text-cyan-400 border border-cyan-500/30 hover:bg-cyan-500/30 font-semibold transition-all flex items-center gap-1">
+                                    ⚡ {c}
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+                <button onClick={handleSave} disabled={!allFilled}
+                  className="w-full py-3.5 rounded-2xl font-bold text-sm bg-cyan-500 hover:bg-cyan-400 disabled:opacity-40 text-gray-950 transition-all active:scale-95">
+                  {allFilled?`Salvar SAS ${selFri.id} ✅`:"Selecione os acertos de todas as matérias"}
+                </button>
+              </div>
+            ):(
+              <div className={`${card} border rounded-2xl p-8 flex flex-col items-center justify-center text-center`}>
+                <div className="text-4xl mb-3">📅</div>
+                <p className={`font-bold ${text} mb-1`}>Selecione uma prova</p>
+                <p className={`text-sm ${muted}`}>Clique em um SAS ao lado para registrar as notas.</p>
+              </div>
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    // ════════════════════════════════════
+    //  PLANNING PAGE
+    // ════════════════════════════════════
+    function PlanningPage({ctx}){
+      const {theme:{dark,card,text,muted,input,sub},sasPlan,sasConts,saveSasPlan,showToast,addActivity,nav}=ctx;
+      const [selFri,setSelFri]=useState(null);
+      const [planConts,setPlanConts]=useState({});
+      const today=new Date();
+      const futureFris=FRIDAYS.filter(f=>new Date(f.date)>today);
+
+      const selectFri=f=>{
+        setSelFri(f);
+        const existing=sasPlan[f.id]||sasConts[f.id]||{};
+        const c={};
+        getSubjectsForType(f.type).forEach(s=>{c[s]=(existing[s]||[]).join(", ");});
+        setPlanConts(c);
+      };
+
+      const handleSave=()=>{
+        if(!selFri)return;
+        const plan={};
+        getSubjectsForType(selFri.type).forEach(s=>{
+          plan[s]=planConts[s]?.split(/[,;\n]+/).map(c=>c.trim()).filter(Boolean)||[];
+        });
+        saveSasPlan(selFri.id,plan);
+        addActivity(1);
+        showToast(`Planejamento SAS ${selFri.id} salvo!`);
+      };
+
+      return(
+        <div className="max-w-5xl mx-auto px-4 py-6">
+          <div className="flex items-center justify-between mb-5">
+            <div>
+              <h2 className={`text-xl font-black ${text}`}>📋 Planejamento de SAS</h2>
+              <p className={`text-xs ${muted} mt-0.5`}>Registre conteúdos de provas futuras para treinar com antecedência</p>
+            </div>
+            <button onClick={()=>nav("train")} className="text-xs text-cyan-400 hover:underline">Treinar com esses conteúdos →</button>
+          </div>
+          <div className="grid md:grid-cols-[260px_1fr] gap-5">
+            <div className="space-y-2">
+              {futureFris.slice(0,12).map(f=>{
+                const hasPlan=Object.keys(sasPlan[f.id]||{}).length>0;
+                const daysTil=Math.ceil((new Date(f.date)-today)/86400000);
+                return(
+                  <button key={f.id} onClick={()=>selectFri(f)}
+                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl border text-left transition-all
+                      ${selFri?.id===f.id?"border-cyan-500 bg-cyan-500/10":dark?"border-gray-800 bg-gray-900 hover:border-gray-700":"border-slate-200 bg-white hover:border-slate-300"}`}>
+                    <div className={`w-9 h-9 rounded-xl flex flex-col items-center justify-center text-[10px] font-black shrink-0 ${hasPlan?"bg-emerald-500/20 text-emerald-400":"bg-cyan-500/10 text-cyan-400"}`}>
+                      <div>SAS</div><div className="text-sm">{f.id}</div>
+                    </div>
+                    <div className="min-w-0">
+                      <div className={`font-semibold text-sm ${text}`}>{f.display}/26</div>
+                      <div className={`text-[10px] ${f.type==="odd"?"text-purple-400":"text-cyan-400"}`}>{f.type==="odd"?"Ímpar":"Par"} · em {daysTil}d</div>
+                      {hasPlan&&<div className="text-[10px] text-emerald-400">✓ Planejado</div>}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+            {selFri?(
+              <div className={`${card} border rounded-2xl p-5 space-y-4`}>
+                <div>
+                  <h3 className={`font-black text-xl ${text}`}>SAS {selFri.id} · {selFri.display}/2026</h3>
+                  <p className={`text-sm ${muted}`}>{selFri.type==="odd"?"Semana Ímpar":"Semana Par"} · em {Math.ceil((new Date(selFri.date)-today)/86400000)} dias</p>
+                </div>
+                <div className="space-y-4">
+                  {getSubjectsForType(selFri.type).map(subj=>{
+                    const suggestions=(CONTENT_BANK[subj]||[]).slice(0,8);
+                    const current=(planConts[subj]||"").split(",").map(s=>s.trim()).filter(Boolean);
+                    return(
+                      <div key={subj} className={`p-4 rounded-xl ${dark?"bg-gray-800":"bg-slate-50"}`}>
+                        <div className="flex items-center justify-between mb-2">
+                          <div className={`font-semibold text-sm ${text}`}>{subj}</div>
+                          {current.length>0&&(
+                            <button onClick={()=>nav("train",{subject:subj,content:current[0],sessionSize:5,autostart:true})}
+                              className="text-[10px] px-2.5 py-1 rounded-lg bg-cyan-500/15 text-cyan-400 border border-cyan-500/30 hover:bg-cyan-500/30 font-bold transition-all">
+                              ⚡ Treinar matéria
+                            </button>
+                          )}
+                        </div>
+                        <textarea value={planConts[subj]||""} onChange={e=>setPlanConts(p=>({...p,[subj]:e.target.value}))}
+                          rows={2} className={`w-full text-sm px-3 py-2 rounded-lg border focus:outline-none focus:border-cyan-500 resize-none ${input}`}
+                          placeholder={`Conteúdos (vírgula): ${suggestions.slice(0,3).join(", ")}`}/>
+                        <div className="flex flex-wrap gap-1 mt-2">
+                          {suggestions.filter(s=>!current.includes(s)).map(s=>(
+                            <button key={s} onClick={()=>setPlanConts(p=>({...p,[subj]:p[subj]?p[subj]+", "+s:s}))}
+                              className={`text-[10px] px-2 py-0.5 rounded-full border transition-colors ${dark?"border-gray-600 text-gray-400 hover:border-cyan-500 hover:text-cyan-400":"border-slate-300 text-gray-500 hover:border-cyan-400 hover:text-cyan-500"}`}>
+                              + {s}
+                            </button>
+                          ))}
+                        </div>
+                        {/* Botões ⚡ por conteúdo */}
+                        {current.length>0&&(
+                          <div className="mt-2.5 pt-2.5 border-t border-dashed" style={{borderColor:dark?"#374151":"#e2e8f0"}}>
+                            <p className={`text-[10px] ${muted} mb-1.5`}>⚡ Treinar conteúdo específico:</p>
+                            <div className="flex flex-wrap gap-1.5">
+                              {current.map(c=>(
+                                <button key={c} onClick={()=>nav("train",{subject:subj,content:c,sessionSize:5,autostart:true})}
+                                  className="text-[10px] px-2.5 py-1 rounded-lg bg-cyan-500/10 text-cyan-400 border border-cyan-500/25 hover:bg-cyan-500/25 font-semibold transition-all">
+                                  ⚡ {c}
+                                </button>
+                              ))}
+                              <button onClick={()=>nav("train",{subject:subj,content:current[0],sessionSize:10,autostart:true})}
+                                className={`text-[10px] px-2.5 py-1 rounded-lg font-semibold border transition-all ${dark?"border-gray-600 text-gray-400 hover:border-cyan-500 hover:text-cyan-400":"border-slate-300 text-gray-500 hover:border-cyan-400 hover:text-cyan-500"}`}>
+                                🔥 Sessão de 10
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+                <button onClick={handleSave} className="w-full bg-cyan-500 hover:bg-cyan-400 text-white font-bold py-3 rounded-xl transition-all active:scale-95">
+                  💾 Salvar Planejamento
+                </button>
+              </div>
+            ):(
+              <div className={`${card} border rounded-2xl p-12 text-center`}>
+                <div className="text-5xl mb-3">📋</div>
+                <p className={muted}>Selecione um SAS futuro para planejar</p>
+              </div>
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    // ════════════════════════════════════
+    //  SUBJECTS LIST
+    // ════════════════════════════════════
+    function Subjects({ctx}){
+      const {theme:{dark,card,text,muted},nav,getSubjectAvg,getSubjectRows}=ctx;
+      const [tri,setTri]=useState(null);
+      return(
+        <div className="max-w-5xl mx-auto px-4 py-6">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className={`text-xl font-black ${text}`}>📚 Matérias</h2>
+            <div className="flex gap-1.5">
+              {[[null,"Geral"],[1,"1º"],[2,"2º"],[3,"3º"]].map(([v,l])=>(
+                <button key={l} onClick={()=>setTri(v)} className={`px-3 py-1.5 rounded-xl text-sm font-semibold transition-all ${tri===v?"bg-cyan-500 text-white":dark?"bg-gray-800 text-gray-300":"bg-white border border-slate-200"}`}>{l}</button>
+              ))}
+            </div>
+          </div>
+          {["Semana Ímpar","Semana Par"].map((group,gi)=>(
+            <div key={gi} className="mb-6">
+              <p className={`text-xs font-bold uppercase tracking-wider ${muted} mb-3`}>{group}</p>
+              <div className="grid md:grid-cols-2 gap-3">
+                {(gi===0?ODD_SUBJECTS:EVEN_SUBJECTS).map(s=>{
+                  const a=getSubjectAvg(s,tri);
+                  const rows=getSubjectRows(s,tri);
+                  const concept=a!==null?CONCEPT.get(a):null;
+                  const nxt=a!==null?CONCEPT.next(a):null;
+                  const last=rows.length?rows[rows.length-1].score:null;
+                  const trend=rows.length>=3?(rows.at(-1).score-rows[0].score>5?"📈":rows.at(-1).score-rows[0].score<-5?"📉":"➡️"):"";
+                  return(
+                    <button key={s} onClick={()=>nav("subject",s)}
+                      className={`${card} border rounded-2xl p-4 text-left transition-all hover:scale-[1.01] active:scale-[0.99]`}>
+                      <div className="flex items-center justify-between mb-2">
+                        <span className={`font-bold ${text}`}>{s}</span>
+                        <div className="flex items-center gap-2"><span>{trend}</span><Pill concept={concept}/></div>
+                      </div>
+                      {a!==null?(
+                        <>
+                          <div className="flex items-center gap-3 mb-2">
+                            <span className="text-2xl font-black text-cyan-400">{a.toFixed(1)}</span>
+                            {last!==null&&<span className={`text-sm ${muted}`}>Últ: <span className="font-bold" style={{color:CONCEPT.color(CONCEPT.get(last))}}>{last}</span></span>}
+                            <span className={`text-xs ${muted}`}>{rows.length} SAS</span>
+                          </div>
+                          <div className={`h-1.5 rounded-full ${dark?"bg-gray-800":"bg-slate-200"} overflow-hidden`}>
+                            <div className="h-full rounded-full" style={{width:`${a}%`,background:CONCEPT.color(concept)}}/>
+                          </div>
+                          {nxt&&<p className={`text-xs ${muted} mt-1`}>+{nxt.diff} → {nxt.label}</p>}
+                        </>
+                      ):<p className={`text-sm ${muted}`}>Sem notas</p>}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
+      );
+    }
+
+    // ════════════════════════════════════
+    //  SUBJECT DETAIL
+    // ════════════════════════════════════
+    function SubjectDetail({ctx}){
+      const {theme:{dark,card,text,muted,sub},nav,pageParam,getSubjectRowsWithDiscard,getSubjectAvg,sasConts}=ctx;
+      const subject=pageParam||ALL_SUBJECTS[0];
+      const [tri,setTri]=useState(null);
+      const rows=getSubjectRowsWithDiscard(subject,tri);
+      const validRows=rows.filter(r=>!r.discarded);
+      const validScores=validRows.map(r=>r.score);
+      const a=validScores.length?avg(validScores):null;
+      const sd=stddev(validScores);
+      const concept=a!==null?CONCEPT.get(a):null;
+      const nxt=a!==null?CONCEPT.next(a):null;
+      const trend=validScores.length>=2?(validScores.at(-1)-validScores[0]>5?"📈 Subindo":validScores.at(-1)-validScores[0]<-5?"📉 Caindo":"➡️ Estável"):"—";
+      const triAvgs=[1,2,3].map(t=>({tri:t,avg:getSubjectAvg(subject,t)}));
+      const qAcc=[0,1,2,3].map(qi=>{
+        const att=rows.filter(r=>r.questions?.length>qi);
+        const hits=att.filter(r=>r.questions[qi]).length;
+        return{q:`Q${qi+1}`,pct:att.length?Math.round((hits/att.length)*100):0,hits,total:att.length};
+      });
+      const allContents=useMemo(()=>{
+        const set=new Set();
+        Object.entries(sasConts).forEach(([,subs])=>(subs[subject]||[]).forEach(c=>set.add(c)));
+        return Array.from(set);
+      },[sasConts,subject]);
+
+      return(
+        <div className="max-w-4xl mx-auto px-4 py-6 space-y-5">
+          <button onClick={()=>nav("subjects")} className="text-cyan-400 text-sm hover:underline">← Matérias</button>
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <h2 className={`text-3xl font-black ${text}`}>{subject}</h2>
+              <Pill concept={concept}/>
+            </div>
+            <div className="flex gap-1.5">
+              {[[null,"Geral"],[1,"1º"],[2,"2º"],[3,"3º"]].map(([v,l])=>(
+                <button key={l} onClick={()=>setTri(v)} className={`px-3 py-1.5 rounded-xl text-sm font-semibold transition-all ${tri===v?"bg-cyan-500 text-white":dark?"bg-gray-800 text-gray-300":"bg-white border border-slate-200"}`}>{l}</button>
+              ))}
+            </div>
+          </div>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            {[{l:"Média",v:a?.toFixed(1)||"—",c:"text-cyan-400"},{l:"Melhor",v:validScores.length?Math.max(...validScores):"—",c:"text-emerald-400"},{l:"Pior",v:validScores.length?Math.min(...validScores):"—",c:"text-red-400"},{l:"Consistência",v:validScores.length>=2?`${(100-sd).toFixed(0)}%`:"—",c:"text-purple-400"}].map(k=>(
+              <div key={k.l} className={`${card} border rounded-2xl p-4`}><div className={`text-xs ${muted} mb-1`}>{k.l}</div><div className={`text-2xl font-black ${k.c}`}>{k.v}</div></div>
+            ))}
+          </div>
+          <div className={`${card} border rounded-2xl p-4 flex flex-wrap gap-4 items-center`}>
+            <div><span className={`text-sm ${muted}`}>Tendência: </span><span className="font-bold text-sm">{trend}</span></div>
+            {nxt&&<div className={`text-sm ${muted}`}>Faltam <span className="text-cyan-400 font-bold">{nxt.diff} pts</span> para {nxt.label}</div>}
+          </div>
+          {rows.length>=2&&(
+            <div className={`${card} border rounded-2xl p-5`}>
+              <h3 className={`font-bold ${text} mb-4`}>📈 Evolução</h3>
+              <div className="h-52">
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart data={rows.map(r=>({name:r.label,nota:r.score,disc:r.discarded}))}>
+                    <CartesianGrid strokeDasharray="3 3" stroke={dark?"#374151":"#e2e8f0"}/>
+                    <XAxis dataKey="name" tick={{fontSize:10,fill:dark?"#9ca3af":"#6b7280"}}/>
+                    <YAxis domain={[0,100]} tick={{fontSize:10,fill:dark?"#9ca3af":"#6b7280"}}/>
+                    <Tooltip contentStyle={{background:dark?"#1f2937":"white",border:"none",borderRadius:"12px",fontSize:"12px"}}/>
+                    {[50,65,80,95].map(t=><ReferenceLine key={t} y={t} stroke={CONCEPT.color(CONCEPT.get(t))} strokeDasharray="3 3" strokeOpacity={0.5}/>)}
+                    <Line type="monotone" dataKey="nota" stroke="#06b6d4" strokeWidth={2.5}
+                      dot={p=>{const{cx,cy,payload}=p;return<circle key={payload.name} cx={cx} cy={cy} r={payload.disc?7:5} fill={payload.disc?"#ef4444":CONCEPT.color(CONCEPT.get(payload.nota))} stroke="none"/>;}}/>
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+          )}
+          <div className={`${card} border rounded-2xl p-5`}>
+            <h3 className={`font-bold ${text} mb-3`}>📊 Por Trimestre</h3>
+            <div className="grid grid-cols-3 gap-3">
+              {triAvgs.map(t=>(
+                <div key={t.tri} className={`${sub} rounded-xl p-3 text-center`}>
+                  <div className={`text-xs ${muted} mb-1`}>{t.tri}º Tri</div>
+                  {t.avg!==null?<><div className="text-xl font-black text-cyan-400">{t.avg.toFixed(1)}</div><Pill concept={CONCEPT.get(t.avg)} small/></>:<div className={`text-sm ${muted}`}>—</div>}
+                </div>
+              ))}
+            </div>
+          </div>
+          {allContents.length>0&&(
+            <div className={`${card} border rounded-2xl p-5`}>
+              <h3 className={`font-bold ${text} mb-3`}>📋 Conteúdos Registrados</h3>
+              <div className="flex flex-wrap gap-2">
+                {allContents.map(c=>(
+                  <div key={c} className={`flex items-center gap-1.5 pl-3 pr-1.5 py-1 rounded-full border ${dark?"border-gray-700 bg-gray-800":"border-slate-200 bg-slate-50"}`}>
+                    <span className={`text-xs ${text}`}>{c}</span>
+                    <button
+                      onClick={()=>nav("train",{subject,content:c})}
+                      className="text-[10px] px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-400 hover:bg-cyan-500/30 font-bold transition-all"
+                      title={`Treinar: ${c}`}>⚡</button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+          <div className={`${card} border rounded-2xl p-5`}>
+            <h3 className={`font-bold ${text} mb-3`}>📋 Todas as Notas</h3>
+            <div className="space-y-1.5">
+              {rows.map(r=>(
+                <div key={r.sasId} className={`flex items-center gap-2 p-2 rounded-lg ${dark?"bg-gray-800":"bg-slate-50"}`}>
+                  <span className={`text-xs w-12 ${muted}`}>{r.label}</span>
+                  <span className={`text-xs w-10 ${muted}`}>{r.display}</span>
+                  <div className="flex-1 h-1.5 rounded-full bg-gray-700 overflow-hidden">
+                    <div className="h-full rounded-full" style={{width:`${r.score}%`,background:CONCEPT.color(CONCEPT.get(r.score))}}/>
+                  </div>
+                  <span className="font-black text-sm w-7" style={{color:CONCEPT.color(CONCEPT.get(r.score))}}>{r.score}</span>
+                  <Pill concept={CONCEPT.get(r.score)} small/>
+                  {r.discarded?<span className="text-xs text-red-400">❌ {r.discardReason}</span>:<span className="text-xs text-emerald-400">✓</span>}
+                </div>
+              ))}
+              {rows.length===0&&<p className={`text-sm ${muted}`}>Sem notas.</p>}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // ════════════════════════════════════
+    //  ANALYSIS
+    // ════════════════════════════════════
+    function Analysis({ctx}){
+      const {theme:{dark,card,text,muted},getSubjectAvg,getSubjectRows,getSubjectRowsWithDiscard,errors}=ctx;
+      const [tri,setTri]=useState(null);
+      const [chartSubj,setChartSubj]=useState(ALL_SUBJECTS[0]);
+      const evoData=useMemo(()=>getSubjectRowsWithDiscard(chartSubj,tri).map(r=>({name:r.label,nota:r.score,disc:r.discarded})),[chartSubj,tri,getSubjectRowsWithDiscard]);
+      const barData=useMemo(()=>ALL_SUBJECTS.map(s=>{const a=getSubjectAvg(s,tri);return{name:s.split("/")[0].slice(0,7),média:a!==null?Math.round(a):0};}),[tri,getSubjectAvg]);
+      const radarData=useMemo(()=>Object.entries(SUBJECT_AREAS).map(([area,subjects])=>{const avgs=subjects.map(s=>getSubjectAvg(s,tri)).filter(a=>a!==null);return{area,avg:avgs.length?Math.round(avg(avgs)):0};}),[tri,getSubjectAvg]);
+      const consistency=useMemo(()=>ALL_SUBJECTS.map(s=>{const sc=getSubjectRowsWithDiscard(s,tri).filter(r=>!r.discarded).map(r=>r.score);return{name:s,avg:sc.length?avg(sc):null,cons:sc.length>=2?Math.max(0,100-stddev(sc)):null};}).filter(s=>s.avg!==null).sort((a,b)=>b.cons-a.cons),[tri,getSubjectRowsWithDiscard]);
+
+      // ── Recomendações automáticas ─────────────────────
+      const recommendations=useMemo(()=>{
+        const recs=[];
+        const subjAvgs=ALL_SUBJECTS.map(s=>({s,a:getSubjectAvg(s,tri)})).filter(x=>x.a!==null);
+        // matérias em I
+        subjAvgs.filter(x=>x.a<50).slice(0,2).forEach(({s,a})=>
+          recs.push({icon:"⚠️",color:"text-red-400",msg:`${s} com média ${Math.round(a)} — precisa de atenção urgente.`})
+        );
+        // tendência de queda (últimas 3)
+        ALL_SUBJECTS.forEach(s=>{
+          const rows=getSubjectRowsWithDiscard(s,tri).filter(r=>!r.discarded).slice(-3).map(r=>r.score);
+          if(rows.length===3&&rows[2]<rows[0]-10)
+            recs.push({icon:"📉",color:"text-orange-400",msg:`${s} caindo nas últimas 3 provas (${rows[0]}→${rows[2]}) — revise o conteúdo.`});
+        });
+        // conteúdos com baixa taxa de acerto
+        if(errors?.length){
+          const map={};
+          errors.filter(e=>e.chosen>=0).forEach(e=>{
+            const k=`${e.subject}::${e.content||e.subject}`;
+            if(!map[k])map[k]={subject:e.subject,content:e.content||e.subject,total:0,correct:0};
+            map[k].total++;if(e.chosen===e.correct)map[k].correct++;
+          });
+          Object.values(map).filter(c=>c.total>=2&&c.correct/c.total<0.4).slice(0,2).forEach(c=>
+            recs.push({icon:"🎯",color:"text-amber-400",msg:`${c.content} (${c.subject}): ${Math.round(c.correct/c.total*100)}% de acerto em ${c.total} exercícios.`})
+          );
+        }
+        if(!recs.length&&subjAvgs.length>0)
+          recs.push({icon:"✅",color:"text-emerald-400",msg:"Desempenho estável! Continue assim e foque em manter os MBs."});
+        return recs;
+      },[tri,getSubjectAvg,getSubjectRowsWithDiscard,errors]);
+
+      return(
+        <div className="max-w-5xl mx-auto px-4 py-6 space-y-6">
+          <div className="flex items-center justify-between">
+            <h2 className={`text-xl font-black ${text}`}>📊 Análises</h2>
+            <div className="flex gap-1.5">
+              {[[null,"Geral"],[1,"1º"],[2,"2º"],[3,"3º"]].map(([v,l])=>(
+                <button key={l} onClick={()=>setTri(v)} className={`px-3 py-1.5 rounded-xl text-sm font-semibold transition-all ${tri===v?"bg-cyan-500 text-white":dark?"bg-gray-800 text-gray-300":"bg-white border border-slate-200"}`}>{l}</button>
+              ))}
+            </div>
+          </div>
+
+          {/* Recomendações */}
+          {recommendations.length>0&&(
+            <div className={`${card} border rounded-2xl p-4 space-y-2`}>
+              <p className={`text-xs font-bold uppercase tracking-wider ${muted} mb-3`}>💡 Recomendações</p>
+              {recommendations.map((r,i)=>(
+                <div key={i} className="flex gap-3 items-start">
+                  <span className="text-lg shrink-0">{r.icon}</span>
+                  <p className={`text-sm ${r.color}`}>{r.msg}</p>
+                </div>
+              ))}
+            </div>
+          )}
+          <div className={`${card} border rounded-2xl p-5`}>
+            <div className="flex flex-col md:flex-row md:items-center justify-between mb-4 gap-3">
+              <h3 className={`font-bold ${text}`}>📈 Evolução por Matéria</h3>
+              <select value={chartSubj} onChange={e=>setChartSubj(e.target.value)} className={`text-sm px-3 py-2 rounded-xl border focus:outline-none ${dark?"bg-gray-800 border-gray-700 text-white":"bg-slate-100 border-slate-300 text-gray-800"}`}>
+                {ALL_SUBJECTS.map(s=><option key={s}>{s}</option>)}
+              </select>
+            </div>
+            {evoData.length>=2?(
+              <div className="h-52"><ResponsiveContainer width="100%" height="100%"><LineChart data={evoData}><CartesianGrid strokeDasharray="3 3" stroke={dark?"#374151":"#e2e8f0"}/><XAxis dataKey="name" tick={{fontSize:10,fill:dark?"#9ca3af":"#6b7280"}}/><YAxis domain={[0,100]} tick={{fontSize:10,fill:dark?"#9ca3af":"#6b7280"}}/><Tooltip contentStyle={{background:dark?"#1f2937":"white",border:"none",borderRadius:"12px"}}/>{[50,65,80,95].map(t=><ReferenceLine key={t} y={t} stroke={CONCEPT.color(CONCEPT.get(t))} strokeDasharray="3 3" strokeOpacity={0.5}/>)}<Line type="monotone" dataKey="nota" stroke="#06b6d4" strokeWidth={2.5} dot={p=>{const{cx,cy,payload}=p;return<circle key={payload.name} cx={cx} cy={cy} r={payload.disc?7:5} fill={payload.disc?"#ef4444":CONCEPT.color(CONCEPT.get(payload.nota))} stroke="none"/>;}} /></LineChart></ResponsiveContainer></div>
+            ):<p className={`text-sm ${muted} text-center py-8`}>Registre ≥ 2 SAS para ver evolução.</p>}
+          </div>
+          {barData.some(b=>b.média>0)&&(
+            <div className={`${card} border rounded-2xl p-5`}>
+              <h3 className={`font-bold ${text} mb-4`}>📊 Média por Matéria</h3>
+              <div className="h-52"><ResponsiveContainer width="100%" height="100%"><BarChart data={barData} margin={{top:5,right:5,left:-20,bottom:5}}><CartesianGrid strokeDasharray="3 3" stroke={dark?"#374151":"#e2e8f0"}/><XAxis dataKey="name" tick={{fontSize:9,fill:dark?"#9ca3af":"#6b7280"}}/><YAxis domain={[0,100]} tick={{fontSize:9,fill:dark?"#9ca3af":"#6b7280"}}/><Tooltip contentStyle={{background:dark?"#1f2937":"white",border:"none",borderRadius:"12px"}}/><Bar dataKey="média" radius={[6,6,0,0]} fill="#06b6d4"/></BarChart></ResponsiveContainer></div>
+            </div>
+          )}
+          {radarData.some(r=>r.avg>0)&&(
+            <div className={`${card} border rounded-2xl p-5`}>
+              <h3 className={`font-bold ${text} mb-4`}>🗺️ Radar por Área</h3>
+              <div className="h-52"><ResponsiveContainer width="100%" height="100%"><RadarChart data={radarData}><PolarGrid stroke={dark?"#374151":"#e2e8f0"}/><PolarAngleAxis dataKey="area" tick={{fontSize:11,fill:dark?"#9ca3af":"#6b7280"}}/><Radar dataKey="avg" stroke="#06b6d4" fill="#06b6d4" fillOpacity={0.25}/></RadarChart></ResponsiveContainer></div>
+            </div>
+          )}
+          {consistency.length>0&&(
+            <div className={`${card} border rounded-2xl p-5`}>
+              <h3 className={`font-bold ${text} mb-4`}>🎯 Consistência</h3>
+              <div className="space-y-2">
+                {consistency.map(s=>(
+                  <div key={s.name}>
+                    <div className="flex justify-between text-sm mb-1">
+                      <span className={text}>{s.name}</span>
+                      <span className="font-bold" style={{color:s.cons>=85?"#10b981":s.cons>=70?"#3b82f6":"#f97316"}}>{s.cons?.toFixed(0)}%</span>
+                    </div>
+                    <div className={`h-1.5 rounded-full ${dark?"bg-gray-800":"bg-slate-200"} overflow-hidden`}>
+                      <div className="h-full rounded-full" style={{width:`${s.cons||0}%`,background:s.cons>=85?"#10b981":s.cons>=70?"#3b82f6":"#f97316"}}/>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <p className={`text-xs ${muted} mt-3`}>🏆 Mais consistente: <strong>{consistency[0]?.name}</strong> · ⚠️ Mais instável: <strong>{consistency[consistency.length-1]?.name}</strong></p>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    // ════════════════════════════════════
+    //  YEAR WRAPPED
+    // ════════════════════════════════════
+    function YearWrapped({ctx}){
+      const {theme:{dark,text,muted},sasData,notes,medals,streak,getSubjectRows,getSubjectRowsWithDiscard,getSubjectAvg}=ctx;
+      const [slide,setSlide]=useState(0);
+      const stats=useMemo(()=>{
+        const totalSas=Object.keys(sasData).length;
+        let totalHits=0,totalAns=0;
+        ALL_SUBJECTS.forEach(s=>getSubjectRows(s).forEach(r=>{if(r.questions){totalAns+=4;totalHits+=r.questions.filter(Boolean).length;}}));
+        const hitRate=totalAns?Math.round((totalHits/totalAns)*100):0;
+        const subAvgs=ALL_SUBJECTS.map(s=>({name:s,avg:getSubjectAvg(s)})).filter(s=>s.avg!==null).sort((a,b)=>b.avg-a.avg);
+        const best=subAvgs[0],worst=subAvgs[subAvgs.length-1];
+        let bestEvo=null,bestEvoDiff=-Infinity;
+        ALL_SUBJECTS.forEach(s=>{
+          const rows=getSubjectRows(s);if(rows.length<4)return;
+          const f=avg(rows.slice(0,Math.ceil(rows.length/2)).map(r=>r.score));
+          const l=avg(rows.slice(Math.floor(rows.length/2)).map(r=>r.score));
+          const d=l-f;if(d>bestEvoDiff){bestEvoDiff=d;bestEvo={name:s,first:f?.toFixed(1),last:l?.toFixed(1),diff:d.toFixed(1)};}
+        });
+        let bestSas=null,bestAvg=-1;
+        Object.entries(sasData).forEach(([id,e])=>{const sc=Object.values(e).map(x=>x.score);const m=avg(sc);if(m>bestAvg){bestAvg=m;bestSas={id,avg:m?.toFixed(1),hundreds:sc.filter(s=>s===100).length};}});
+        let hardQ=null,lowestPct=Infinity;
+        ALL_SUBJECTS.forEach(s=>{const rows=getSubjectRows(s);[0,1,2,3].forEach(qi=>{const att=rows.filter(r=>r.questions?.length>qi);if(!att.length)return;const pct=Math.round((att.filter(r=>r.questions[qi]).length/att.length)*100);if(pct<lowestPct){lowestPct=pct;hardQ={subject:s,q:`Q${qi+1}`,pct};}});});
+        let mostCons=null,lowestSd=Infinity;
+        ALL_SUBJECTS.forEach(s=>{const sc=getSubjectRowsWithDiscard(s).filter(r=>!r.discarded).map(r=>r.score);if(sc.length<3)return;const sd=stddev(sc);if(sd<lowestSd){lowestSd=sd;mostCons={name:s,sd:sd.toFixed(1)};}});
+        return{totalSas,hitRate,subAvgs,best,worst,bestEvo,bestSas,hardQ,mostCons,medals:medals.length,streak,notebooks:Object.values(notes).reduce((s,a)=>s+a.length,0)};
+      },[sasData,notes,medals,streak,getSubjectRows,getSubjectRowsWithDiscard,getSubjectAvg]);
+
+      const slides=[
+        {bg:"from-purple-900 to-indigo-900",render:()=>(
+          <div className="text-center">
+            <div className="text-7xl mb-5">🏆</div>
+            <h2 className="text-4xl font-black text-white mb-2">Seu Ano no SAS</h2>
+            <p className="text-purple-200 text-sm mb-8">2026 em números</p>
+            <div className="grid grid-cols-3 gap-3">
+              {[{v:stats.totalSas,l:"SAS feitos"},{v:`${stats.hitRate}%`,l:"Acertos"},{v:stats.medals,l:"Medalhas"}].map(k=>(
+                <div key={k.l} className="bg-white/10 rounded-2xl p-4"><div className="text-3xl font-black text-white">{k.v}</div><div className="text-purple-200 text-xs mt-1">{k.l}</div></div>
+              ))}
+            </div>
+          </div>
+        )},
+        {bg:"from-emerald-900 to-teal-900",render:()=>(
+          <div className="text-center">
+            <div className="text-5xl mb-3">🧠</div>
+            <p className="text-emerald-300 text-xs uppercase tracking-widest mb-2">Matéria Mais Forte</p>
+            <h2 className="text-5xl font-black text-white mb-4">{stats.best?.name||"—"}</h2>
+            {stats.best&&<><div className="text-7xl font-black text-emerald-300 mb-2">{stats.best.avg.toFixed(1)}</div><Pill concept={CONCEPT.get(stats.best.avg)}/><p className="text-emerald-200 mt-4 text-sm">Você domina essa matéria! 🏆</p></>}
+          </div>
+        )},
+        {bg:"from-red-900 to-orange-900",render:()=>(
+          <div className="text-center">
+            <div className="text-5xl mb-3">⚠️</div>
+            <p className="text-red-300 text-xs uppercase tracking-widest mb-2">Maior Desafio</p>
+            <h2 className="text-5xl font-black text-white mb-4">{stats.worst?.name||"—"}</h2>
+            {stats.worst&&<><div className="text-7xl font-black text-red-300 mb-2">{stats.worst.avg.toFixed(1)}</div><Pill concept={CONCEPT.get(stats.worst.avg)}/><p className="text-red-200 mt-4 text-sm">Invista mais tempo aqui! 💪</p></>}
+          </div>
+        )},
+        {bg:"from-blue-900 to-cyan-900",render:()=>(
+          <div className="text-center">
+            <div className="text-5xl mb-3">📈</div>
+            <p className="text-blue-300 text-xs uppercase tracking-widest mb-2">Maior Evolução</p>
+            {stats.bestEvo?<><h2 className="text-4xl font-black text-white mb-6">{stats.bestEvo.name}</h2>
+              <div className="flex items-center justify-center gap-8">
+                <div><div className="text-4xl font-black text-red-300">{stats.bestEvo.first}</div><div className="text-blue-200 text-xs">início</div></div>
+                <div className="text-cyan-400 text-3xl font-black">→</div>
+                <div><div className="text-4xl font-black text-emerald-300">{stats.bestEvo.last}</div><div className="text-blue-200 text-xs">agora</div></div>
+              </div>
+              <div className="mt-4 text-blue-200">Evolução de <span className="text-cyan-300 font-black text-2xl">+{stats.bestEvo.diff}</span> pontos!</div>
+            </>:<p className="text-blue-200">Registre mais SAS para ver!</p>}
+          </div>
+        )},
+        {bg:"from-amber-900 to-yellow-900",render:()=>(
+          <div className="text-center">
+            <div className="text-5xl mb-3">🏅</div>
+            <p className="text-amber-300 text-xs uppercase tracking-widest mb-2">Melhor SAS do Ano</p>
+            {stats.bestSas?<><h2 className="text-6xl font-black text-white mb-2">SAS {stats.bestSas.id}</h2>
+              <div className="text-7xl font-black text-amber-300 mb-1">{stats.bestSas.avg}</div>
+              <p className="text-amber-200 text-sm">de média geral</p>
+              {stats.bestSas.hundreds>0&&<p className="text-white mt-3 font-semibold">{stats.bestSas.hundreds} matéria(s) com nota 100! 🎯</p>}
+            </>:<p className="text-amber-200">Nenhum SAS registrado ainda.</p>}
+          </div>
+        )},
+        {bg:"from-pink-900 to-rose-900",render:()=>(
+          <div className="text-center">
+            <div className="text-5xl mb-3">🏅</div>
+            <p className="text-pink-300 text-xs uppercase tracking-widest mb-2">Suas Conquistas</p>
+            <div className="grid grid-cols-3 gap-3 mt-4">
+              {[{v:stats.medals,l:"Medalhas",icon:"🥇"},{v:stats.streak,l:"Dias seguidos",icon:"🔥"},{v:stats.notebooks,l:"Anotações",icon:"📓"}].map(k=>(
+                <div key={k.l} className="bg-white/10 rounded-2xl p-4"><div className="text-3xl mb-1">{k.icon}</div><div className="text-3xl font-black text-white">{k.v}</div><div className="text-pink-200 text-xs mt-1">{k.l}</div></div>
+              ))}
+            </div>
+          </div>
+        )},
+      ];
+
+      const s=slides[slide];
+      return(
+        <div className={`min-h-screen bg-gradient-to-br ${s.bg} flex items-center justify-center p-6`}>
+          <div className="w-full max-w-md">
+            <div className="flex gap-1.5 justify-center mb-8">
+              {slides.map((_,i)=><div key={i} onClick={()=>setSlide(i)} className={`h-1.5 rounded-full cursor-pointer transition-all ${i===slide?"w-8 bg-white":"w-3 bg-white/30"}`}/>)}
+            </div>
+            <div className="min-h-[340px] flex items-center justify-center">{s.render()}</div>
+            <div className="flex gap-3 mt-10">
+              <button onClick={()=>setSlide(Math.max(0,slide-1))} disabled={slide===0} className="flex-1 py-3 rounded-2xl font-bold bg-white/10 text-white disabled:opacity-30 hover:bg-white/20 transition-all">← Anterior</button>
+              <button onClick={()=>setSlide(Math.min(slides.length-1,slide+1))} disabled={slide===slides.length-1} className="flex-1 py-3 rounded-2xl font-bold bg-white text-gray-900 disabled:opacity-30 hover:bg-white/90 transition-all">Próximo →</button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // ════════════════════════════════════
+    //  TRAIN CONTENT
+    // ════════════════════════════════════
+    class ErrorBoundary extends React.Component {
+      constructor(props){super(props);this.state={error:null};}
+      static getDerivedStateFromError(e){return{error:e};}
+      render(){
+        if(this.state.error){
+          return <div style={{padding:24,color:"#ef4444",background:"#1f2937",minHeight:"100vh"}}>
+            <h2 style={{fontSize:20,fontWeight:"bold",marginBottom:12}}>Erro no componente:</h2>
+            <pre style={{fontSize:12,whiteSpace:"pre-wrap"}}>{this.state.error.toString()}\n{this.state.error.stack}</pre>
+          </div>;
+        }
+        return this.props.children;
+      }
+    }
+
+    function TrainContent({ctx}){
+      const {theme:{dark,card,text,muted,input,sub},saveErrors,errors,addActivity,showToast,getContents,getSubjectAvg,sasConts,sasPlan,pageParam}=ctx;
+
+      // pageParam pode ser string (matéria) ou objeto {subject, content, sessionSize, autostart}
+      const initSubject = (pageParam!==null&&typeof pageParam==="object"&&pageParam?.subject) ? pageParam.subject : (pageParam||ALL_SUBJECTS[0]);
+      const initContent = (pageParam!==null&&typeof pageParam==="object") ? (pageParam.content||"") : "";
+      const initSession = (pageParam!==null&&typeof pageParam==="object"&&pageParam?.sessionSize) ? pageParam.sessionSize : null;
+      const initAuto    = (pageParam!==null&&typeof pageParam==="object") && pageParam?.autostart;
+
+      // ── vestibulares disponíveis ────────────────────────
+      const ALL_VESTIBULARES=[
+        {id:"ENEM",     label:"ENEM",      region:"nacional"},
+        {id:"UFRGS",    label:"UFRGS",     region:"sul"},
+        {id:"UFSM",     label:"UFSM",      region:"sul"},
+        {id:"FURG",     label:"FURG",      region:"sul"},
+        {id:"UFPEL",    label:"UFPEL",     region:"sul"},
+        {id:"PUCRS",    label:"PUCRS",     region:"sul"},
+        {id:"UNISINOS", label:"UNISINOS",  region:"sul"},
+        {id:"UFSC",     label:"UFSC",      region:"sul"},
+        {id:"UDESC",    label:"UDESC",     region:"sul"},
+        {id:"UNICAMP",  label:"UNICAMP",   region:"nacional"},
+        {id:"UNESP",    label:"UNESP",     region:"nacional"},
+        {id:"FUVEST",   label:"FUVEST",    region:"nacional"},
+        {id:"ITA",      label:"ITA",       region:"nacional"},
+        {id:"IME",      label:"IME",       region:"nacional"},
+      ];
+
+      // ── estado ──────────────────────────────────────────
+      const [subject,setSubject]=useState(initSubject);
+      const [content,setContent]=useState(initContent);
+      const [vestSelected,setVestSelected]=useState(ALL_VESTIBULARES.map(v=>v.id));
+      const [sessionSize,setSessionSize]=useState(initSession||5);
+
+      // sessão atual
+      const [sessionActive,setSessionActive]=useState(initAuto&&!!initSession);
+      const [sessionDone,setSessionDone]=useState(0);
+      const [sessionCorrect,setSessionCorrect]=useState(0);
+      const [sessionHistory,setSessionHistory]=useState([]); // {subject,content,correct,source}
+
+      // questão atual
+      const [exercise,setExercise]=useState(null);
+      const [loading,setLoading]=useState(false);
+      const [answered,setAnswered]=useState(null);
+      const [showExpl,setShowExpl]=useState(false);
+      const [saved,setSaved]=useState(false);
+      const [usedIds,setUsedIds]=useState([]);
+
+      // conteúdos combinados (banco fixo + planejamento)
+      const allContents=useMemo(()=>getContents(subject),[subject,getContents]);
+      // conteúdos vindos só do planejamento (destacados)
+      const planContents=useMemo(()=>{
+        const set=new Set();
+        Object.values(sasPlan).forEach(subs=>(subs[subject]||[]).forEach(c=>set.add(c)));
+        Object.values(sasConts).forEach(subs=>(subs[subject]||[]).forEach(c=>set.add(c)));
+        return Array.from(set);
+      },[subject,sasPlan,sasConts]);
+
+      // matérias fracas
+      const weakSubjects=useMemo(()=>
+        ALL_SUBJECTS.map(s=>({s,a:getSubjectAvg(s)})).filter(x=>x.a!==null&&x.a<65).sort((a,b)=>a.a-b.a)
+      ,[getSubjectAvg]);
+
+      // Reseta content só quando subject muda manualmente (não na init com pageParam)
+      const isFirstRender=useRef(true);
+      useEffect(()=>{
+        if(isFirstRender.current){isFirstRender.current=false;return;}
+        setContent(allContents[0]||"");setExercise(null);setAnswered(null);
+      },[subject]);
+
+      const toggleVest=id=>setVestSelected(prev=>prev.includes(id)?prev.filter(x=>x!==id):[...prev,id]);
+      const selectRegion=r=>{
+        const ids=ALL_VESTIBULARES.filter(v=>v.region===r).map(v=>v.id);
+        const allOn=ids.every(id=>vestSelected.includes(id));
+        setVestSelected(prev=>allOn?prev.filter(id=>!ids.includes(id)):[...new Set([...prev,...ids])]);
+      };
+
+      const vestList=vestSelected.length>0?vestSelected:ALL_VESTIBULARES.map(v=>v.id);
+
+      const generate=async(overrideSubject, overrideContent)=>{
+        if(sessionActive&&sessionDone>=sessionSize)return;
+        setLoading(true);setExercise(null);setAnswered(null);setShowExpl(false);setSaved(false);
+        const topic=(overrideContent!==undefined?overrideContent:content).trim()||(overrideSubject||subject);
+        const chosenVest=vestList[Math.floor(Math.random()*vestList.length)];
+        const vestContext=vestList.length===1
+          ? "Esta questão DEVE ser do vestibular: "+vestList[0]+"."
+          : "Escolha ALEATORIAMENTE um destes vestibulares (varie sempre, não repita): "+vestList.join(", ")+". Para esta questão, use: "+chosenVest+".";
+        const randomYear=2015+Math.floor(Math.random()*10);
+        const jsonExample = '{"id":"XXXX","source":"NOME ANO","year":2020,"enunciado":"enunciado","alternatives":["(A) ...","(B) ...","(C) ...","(D) ...","(E) ..."],"correct":0,"explanation":"explicação","difficulty":"fácil"}';
+        const systemPrompt = "Você é um banco de questões de vestibulares brasileiros. Crie questões ORIGINAIS e INÉDITAS inspiradas no estilo de cada vestibular, com explicações pedagógicas profundas.\n\nGere APENAS JSON válido sem markdown:\n"+jsonExample+"\n\nRegras OBRIGATÓRIAS:\n- correct = índice 0 a 4 (inteiro)\n- difficulty = fácil | médio | difícil\n- "+vestContext+"\n- O campo source DEVE ser "+chosenVest+" "+randomYear+"\n- Questão NOVA e ORIGINAL\n- IDs usados (NÃO repita): "+(usedIds.slice(-15).join(",")||"nenhum");
+        const userPrompt = "Matéria: "+(overrideSubject||subject)+". Conteúdo: "+(topic||overrideContent||content)+". Nível Ensino Médio. Vestibular: "+chosenVest+" "+randomYear+".";
+        try{
+          const raw=await callAI(systemPrompt, userPrompt);
+          const parsed=JSON.parse(raw.replace(/```json?|```/g,"").trim());
+          // Enforce the chosen vestibular in case model hallucinated a different one
+          if(!parsed.source||!parsed.source.toLowerCase().includes(chosenVest.toLowerCase())){
+            parsed.source=`${chosenVest} ${randomYear}`;
+            parsed.year=randomYear;
+          }
+          setExercise(parsed);
+          if(parsed.id)setUsedIds(h=>[...h,parsed.id]);
+          addActivity(2);
+        }catch(e){showToast("Erro ao gerar: "+e.message,"err");}
+        setLoading(false);
+      };
+
+      const handleAnswer=async i=>{
+        if(answered!==null)return;
+        setAnswered(i);
+        const correct=i===exercise.correct;
+        if(sessionActive){
+          setSessionDone(d=>d+1);
+          if(correct)setSessionCorrect(c=>c+1);
+          setSessionHistory(h=>[...h,{subject,content:content||subject,correct,source:exercise.source||"Vestibular"}]);
+        }
+        if(!correct){
+          saveErrors([{id:Date.now(),subject,content:content||subject,enunciado:exercise.enunciado,
+            alternatives:exercise.alternatives,correct:exercise.correct,chosen:i,
+            explanation:exercise.explanation,source:exercise.source,difficulty:exercise.difficulty,
+            date:new Date().toLocaleDateString("pt-BR"),reviewed:false},...errors]);
+        }
+      };
+
+      const handleSave=()=>{
+        if(!exercise||saved)return;
+        saveErrors([{id:Date.now(),subject,content:content||subject,enunciado:exercise.enunciado,
+          alternatives:exercise.alternatives,correct:exercise.correct,chosen:-1,
+          explanation:exercise.explanation,source:exercise.source,
+          date:new Date().toLocaleDateString("pt-BR"),reviewed:false,saved:true},...errors]);
+        setSaved(true);showToast("📌 Salvo para revisão!");
+      };
+
+      const startSession=(subj,cnt,cont="")=>{
+        setSubject(subj);setContent(cont);setSessionSize(cnt);
+        setSessionActive(true);setSessionDone(0);setSessionCorrect(0);setSessionHistory([]);
+        setExercise(null);setAnswered(null);setUsedIds([]);
+      };
+
+      const endSession=()=>{setSessionActive(false);setSessionDone(0);setSessionCorrect(0);setExercise(null);setAnswered(null);};
+
+      // Auto-gerar primeira questão quando chegou com autostart=true
+      const didAutoStart=useRef(false);
+      useEffect(()=>{
+        if(initAuto&&!didAutoStart.current){
+          didAutoStart.current=true;
+          setTimeout(()=>generate(initSubject, initContent),150);
+        }
+      },[]); // só uma vez na montagem
+
+      const sessionFinished=sessionActive&&sessionDone>=sessionSize;
+      const sessionRate=sessionSize>0?Math.round(sessionCorrect/sessionSize*100):0;
+
+      return(
+        <div className="max-w-3xl mx-auto px-4 py-6 space-y-5">
+          <h2 className={`text-xl font-black ${text}`}>⚡ Treinar Conteúdo</h2>
+
+          {/* Matérias fracas */}
+          {weakSubjects.length>0&&!sessionActive&&(
+            <div className={`${card} border border-red-500/20 rounded-2xl p-4`}>
+              <p className="text-xs font-bold uppercase tracking-wider text-red-400 mb-3">🎯 Treino Recomendado — Matérias Fracas</p>
+              <div className="space-y-2">
+                {weakSubjects.slice(0,3).map(({s,a})=>(
+                  <div key={s} className="flex items-center gap-3 flex-wrap">
+                    <div className="flex-1 min-w-0">
+                      <span className={`text-sm font-semibold ${text}`}>{s}</span>
+                      <span className="text-xs ml-2 font-bold" style={{color:CONCEPT.color(CONCEPT.get(a))}}>{Math.round(a)} — {CONCEPT.get(a)}</span>
+                    </div>
+                    <div className="flex gap-1.5">
+                      {[5,10,15].map(n=>(
+                        <button key={n} onClick={()=>startSession(s,n,getContents(s)[0]||"")}
+                          className="text-xs px-2.5 py-1.5 rounded-lg bg-red-500/20 text-red-400 border border-red-500/30 hover:bg-red-500/30 font-bold transition-all">
+                          {n}Q
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Banner de sessão ativa + botão cancelar */}
+          {sessionActive&&!sessionFinished&&(
+            <div className={`flex items-center justify-between px-4 py-3 rounded-2xl border ${dark?"bg-cyan-500/10 border-cyan-500/30":"bg-cyan-50 border-cyan-200"}`}>
+              <div>
+                <p className="text-cyan-400 font-bold text-sm">⚡ Sessão ativa — {subject}{content?` · ${content}`:""}</p>
+                <p className={`text-xs ${muted}`}>{sessionDone}/{sessionSize} questões respondidas</p>
+              </div>
+              <button onClick={endSession} className={`text-xs px-3 py-1.5 rounded-lg border font-semibold transition-all ${dark?"border-gray-700 text-gray-400 hover:border-red-500/50 hover:text-red-400":"border-slate-300 text-gray-500 hover:border-red-400 hover:text-red-500"}`}>
+                ✕ Cancelar
+              </button>
+            </div>
+          )}
+
+          {/* Loading state quando sessão iniciou mas exercício ainda não chegou */}
+          {sessionActive&&!sessionFinished&&!exercise&&loading&&(
+            <div className={`${card} border rounded-2xl p-12 flex flex-col items-center justify-center gap-3`}>
+              <Spinner/>
+              <p className={`text-sm ${muted}`}>Gerando questão…</p>
+            </div>
+          )}
+
+          {/* Resultado final da sessão */}
+          {sessionFinished&&(
+            <div className={`${card} border border-cyan-500/30 rounded-2xl p-6 text-center`}>
+              <div className="text-5xl mb-3">{sessionRate>=80?"🏆":sessionRate>=60?"👍":"💪"}</div>
+              <p className={`font-black text-2xl ${text} mb-1`}>{sessionCorrect}/{sessionSize} corretas</p>
+              <p className={`text-sm ${muted} mb-5`}>{sessionRate}% de acerto</p>
+              {/* breakdown por conteúdo */}
+              {sessionHistory.length>0&&(
+                <div className="text-left mb-5 space-y-1">
+                  {[...new Set(sessionHistory.map(h=>h.content))].map(c=>{
+                    const items=sessionHistory.filter(h=>h.content===c);
+                    const rate=Math.round(items.filter(h=>h.correct).length/items.length*100);
+                    return(
+                      <div key={c} className="flex items-center gap-2">
+                        <span className={`text-xs ${muted} flex-1`}>{c}</span>
+                        <div className={`flex-1 h-1.5 rounded-full ${dark?"bg-gray-800":"bg-slate-200"} overflow-hidden`}>
+                          <div className="h-full rounded-full" style={{width:`${rate}%`,background:rate>=70?"#10b981":rate>=50?"#eab308":"#ef4444"}}/>
+                        </div>
+                        <span className="font-mono text-xs w-8 text-right" style={{color:rate>=70?"#10b981":rate>=50?"#eab308":"#ef4444"}}>{rate}%</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+              <div className="flex gap-2 justify-center">
+                <button onClick={()=>startSession(subject,sessionSize,content)} className="px-4 py-2 rounded-xl text-sm font-bold bg-cyan-500 hover:bg-cyan-400 text-white transition-all">Repetir sessão</button>
+                <button onClick={endSession} className={`px-4 py-2 rounded-xl text-sm font-bold border ${dark?"border-gray-700 text-gray-300":"border-slate-300 text-gray-600"} transition-all`}>Modo livre</button>
+              </div>
+            </div>
+          )}
+
+          {/* Configuração — aparece só quando sem sessão ativa ou sessão terminou */}
+          {!sessionActive&&(
+            <div className={`${card} border rounded-2xl p-5 space-y-4`}>
+              {/* Matéria + Conteúdo */}
+              <div className="grid md:grid-cols-2 gap-4">
+                <div>
+                  <label className={`text-xs ${muted} mb-1 block`}>Matéria</label>
+                  <select value={subject} onChange={e=>setSubject(e.target.value)} className={`w-full border rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-cyan-500 ${input}`}>
+                    {ALL_SUBJECTS.map(s=><option key={s}>{s}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className={`text-xs ${muted} mb-1 block`}>Conteúdo</label>
+                  <input value={content} onChange={e=>setContent(e.target.value)} placeholder={allContents[0]||"Ex: Logaritmos"} list={`contents-${subject}`}
+                    className={`w-full border rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-cyan-500 ${input}`}/>
+                  <datalist id={`contents-${subject}`}>{allContents.map(c=><option key={c} value={c}/>)}</datalist>
+                </div>
+              </div>
+
+              {/* Atalhos do planejamento */}
+              {planContents.length>0&&(
+                <div>
+                  <p className={`text-xs ${muted} mb-1.5`}>📋 Do seu planejamento:</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {planContents.slice(0,10).map(c=>(
+                      <button key={c} onClick={()=>setContent(c)} className={`text-xs px-2.5 py-1 rounded-full border transition-colors ${content===c?"border-cyan-500 bg-cyan-500/20 text-cyan-400":dark?"border-gray-700 text-gray-400 hover:border-cyan-500":"border-slate-300 text-gray-500 hover:border-cyan-400"}`}>{c}</button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Atalhos do banco fixo */}
+              <div>
+                <p className={`text-xs ${muted} mb-1.5`}>📚 Conteúdos principais:</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {(CONTENT_BANK[subject]||[]).slice(0,8).map(c=>(
+                    <button key={c} onClick={()=>setContent(c)} className={`text-xs px-2.5 py-1 rounded-full border transition-colors ${content===c?"border-purple-500 bg-purple-500/20 text-purple-400":dark?"border-gray-700 text-gray-400 hover:border-purple-500":"border-slate-300 text-gray-500 hover:border-purple-400"}`}>{c}</button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Filtro de vestibulares */}
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <p className={`text-xs ${muted}`}>🎓 Origem das questões:</p>
+                  <div className="flex gap-2">
+                    <button onClick={()=>selectRegion("sul")} className="text-[10px] px-2 py-0.5 rounded-full border border-blue-500/40 text-blue-400 hover:bg-blue-500/10">Sul</button>
+                    <button onClick={()=>selectRegion("nacional")} className="text-[10px] px-2 py-0.5 rounded-full border border-cyan-500/40 text-cyan-400 hover:bg-cyan-500/10">Nacional</button>
+                    <button onClick={()=>setVestSelected(ALL_VESTIBULARES.map(v=>v.id))} className={`text-[10px] px-2 py-0.5 rounded-full border ${dark?"border-gray-700 text-gray-400":"border-slate-300 text-gray-500"}`}>Todos</button>
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {ALL_VESTIBULARES.map(v=>(
+                    <button key={v.id} onClick={()=>toggleVest(v.id)}
+                      className={`text-xs px-2.5 py-1 rounded-full border font-semibold transition-all ${vestSelected.includes(v.id)?v.region==="sul"?"bg-blue-500/20 border-blue-500/50 text-blue-400":"bg-cyan-500/20 border-cyan-500/50 text-cyan-400":dark?"border-gray-700 text-gray-600":"border-slate-200 text-gray-400"}`}>
+                      {v.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Tamanho da sessão + botões */}
+              <div>
+                <p className={`text-xs ${muted} mb-2`}>Sessão de treino:</p>
+                <div className="flex gap-2 flex-wrap">
+                  <button onClick={generate} disabled={loading} className="flex-1 min-w-[100px] bg-cyan-500 hover:bg-cyan-400 disabled:opacity-50 text-white font-bold py-2.5 rounded-xl text-sm flex items-center justify-center gap-2 transition-all active:scale-95">
+                    {loading?<><Spinner/> Gerando…</>:"⚡ 1 questão"}
+                  </button>
+                  {[5,10,15,20].map(n=>(
+                    <button key={n} onClick={()=>startSession(subject,n,content)} disabled={loading}
+                      className={`flex-1 min-w-[60px] disabled:opacity-50 font-bold py-2.5 rounded-xl text-sm transition-all active:scale-95 border ${dark?"border-gray-700 text-gray-300 hover:border-cyan-500 hover:text-cyan-400":"border-slate-300 text-gray-600 hover:border-cyan-500 hover:text-cyan-500"}`}>
+                      {n}Q
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Barra de progresso da sessão */}
+          {sessionActive&&!sessionFinished&&(
+            <div className={`${card} border rounded-2xl p-4`}>
+              <div className="flex items-center justify-between mb-2">
+                <div className="flex items-center gap-2">
+                  <span className={`font-bold text-sm ${text}`}>{subject}</span>
+                  {content&&<span className={`text-xs ${muted}`}>· {content}</span>}
+                  <span className="text-xs text-cyan-400 font-bold font-mono">Questão {sessionDone+1} de {sessionSize}</span>
+                </div>
+                <button onClick={endSession} className="text-xs text-red-400 hover:underline">Encerrar</button>
+              </div>
+              <div className="flex items-center gap-3">
+                <div className={`flex-1 h-2 rounded-full ${dark?"bg-gray-800":"bg-slate-200"} overflow-hidden`}>
+                  <div className="h-full rounded-full bg-cyan-500 transition-all" style={{width:`${(sessionDone/sessionSize)*100}%`}}/>
+                </div>
+                <span className="text-xs text-emerald-400 font-bold">✅{sessionCorrect}</span>
+                <span className="text-xs text-red-400 font-bold">❌{sessionDone-sessionCorrect}</span>
+              </div>
+            </div>
+          )}
+
+          {/* Botão iniciar sessão */}
+          {sessionActive&&!sessionFinished&&!exercise&&(
+            <button onClick={generate} disabled={loading} className="w-full bg-cyan-500 hover:bg-cyan-400 disabled:opacity-50 text-white font-bold py-3 rounded-xl flex items-center justify-center gap-2 transition-all">
+              {loading?<><Spinner/>Gerando questão {sessionDone+1} de {sessionSize}…</>:"⚡ Iniciar"}
+            </button>
+          )}
+
+          {/* Questão */}
+          {!sessionFinished&&exercise&&(
+            <div className={`${card} border rounded-2xl p-5 space-y-4`}>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-400 font-semibold">{subject}</span>
+                {content&&<span className="text-xs px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-400">{content}</span>}
+                {exercise.source&&<span className="text-xs px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-400">📚 {exercise.source}{exercise.year?` ${exercise.year}`:""}</span>}
+                {exercise.difficulty&&<span className={`text-xs px-2 py-0.5 rounded-full font-semibold ${exercise.difficulty==="difícil"?"bg-red-500/20 text-red-400":exercise.difficulty==="fácil"?"bg-emerald-500/20 text-emerald-400":"bg-gray-500/20 text-gray-400"}`}>{exercise.difficulty}</span>}
+              </div>
+              <p className={`${text} leading-relaxed text-sm`}>{exercise.enunciado}</p>
+              <div className="space-y-2">
+                {exercise.alternatives.map((alt,i)=>{
+                  let cls="";
+                  if(answered!==null){
+                    if(i===exercise.correct)cls="border-emerald-500 bg-emerald-500/10 text-emerald-300";
+                    else if(i===answered&&i!==exercise.correct)cls="border-red-500 bg-red-500/10 text-red-300";
+                    else cls=dark?"border-gray-700 text-gray-500":"border-slate-200 text-gray-400";
+                  }else cls=dark?"border-gray-700 hover:border-cyan-500 cursor-pointer":"border-slate-200 hover:border-cyan-500 cursor-pointer";
+                  return(
+                    <button key={i} onClick={()=>handleAnswer(i)} disabled={answered!==null}
+                      className={`w-full text-left px-4 py-3 rounded-xl border text-sm transition-all ${cls}`}>
+                      {alt}{answered!==null&&i===exercise.correct&&" ✅"}{answered!==null&&i===answered&&i!==exercise.correct&&" ❌"}
+                    </button>
+                  );
+                })}
+              </div>
+              {answered!==null&&(
+                <div className="space-y-3">
+                  <div className={`p-3 rounded-xl ${answered===exercise.correct?"bg-emerald-500/10 border border-emerald-500/30":"bg-red-500/10 border border-red-500/30"}`}>
+                    <p className={`font-bold text-sm ${answered===exercise.correct?"text-emerald-400":"text-red-400"}`}>
+                      {answered===exercise.correct?"🎉 Correto!":"❌ Errou — mas é assim que se aprende!"}
+                    </p>
+                  </div>
+                  <button onClick={()=>setShowExpl(!showExpl)} className="text-cyan-400 text-sm hover:underline">{showExpl?"Ocultar":"👁 Ver"} explicação →</button>
+                  {showExpl&&(
+                    <div className={`p-4 rounded-xl ${sub} text-sm ${muted} leading-relaxed space-y-2`}>
+                      <p>{exercise.explanation}</p>
+                      {exercise.source&&<p className="text-xs text-cyan-400 font-semibold">📚 Fonte: {exercise.source}{exercise.year?` ${exercise.year}`:""}</p>}
+                    </div>
+                  )}
+                  <div className="flex gap-2">
+                    <button onClick={handleSave} disabled={saved}
+                      className={`flex-1 py-2 rounded-xl text-sm font-semibold border transition-all ${saved?"border-emerald-700 text-emerald-500 opacity-70":"border-purple-500/40 text-purple-400 hover:bg-purple-500/10"}`}>
+                      {saved?"📌 Salvo":"📌 Difícil"}
+                    </button>
+                    {sessionActive&&!sessionFinished?(
+                      <button onClick={generate} disabled={loading} className="flex-1 py-2 rounded-xl text-sm font-semibold bg-cyan-500 hover:bg-cyan-400 text-white disabled:opacity-50 transition-all">
+                        {loading?<Spinner/>:`Próxima (${sessionDone}/${sessionSize}) →`}
+                      </button>
+                    ):(
+                      <button onClick={generate} disabled={loading} className="flex-1 py-2 rounded-xl text-sm font-semibold bg-cyan-500 hover:bg-cyan-400 text-white disabled:opacity-50 transition-all">
+                        {loading?<Spinner/>:"Próxima →"}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Stats rápidos */}
+          <div className="grid grid-cols-3 gap-3">
+            {[
+              {v:errors.filter(e=>e.chosen>=0&&e.chosen!==e.correct).length,l:"Erros",c:"text-red-400"},
+              {v:errors.filter(e=>e.saved).length,l:"Salvos",c:"text-purple-400"},
+              {v:errors.filter(e=>e.reviewed).length,l:"Revisados",c:"text-emerald-400"},
+            ].map(k=>(
+              <div key={k.l} className={`${card} border rounded-xl p-3 text-center`}>
+                <div className={`text-2xl font-black ${k.c}`}>{k.v}</div>
+                <div className={`text-xs ${muted} mt-1`}>{k.l}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+    }
+
+
+    // ════════════════════════════════════
+    //  ERRORS PAGE
+    // ════════════════════════════════════
+    function ErrorsPage({ctx}){
+      const {theme:{dark,card,text,muted,sub},errors,saveErrors,showToast}=ctx;
+      const [filter,setFilter]=useState("all");
+      const [selSubj,setSelSubj]=useState("Todas");
+      const filtered=errors.filter(e=>{
+        if(filter==="unreviewed"&&e.reviewed)return false;
+        if(filter==="saved"&&!e.saved)return false;
+        if(selSubj!=="Todas"&&e.subject!==selSubj)return false;
+        return true;
+      });
+      const contentStats=useMemo(()=>{
+        const map={};
+        errors.forEach(e=>{
+          if(!e.content)return;
+          if(!map[e.content])map[e.content]={content:e.content,subject:e.subject,total:0,errors:0};
+          map[e.content].total++;
+          if(e.chosen>=0&&e.chosen!==e.correct)map[e.content].errors++;
+        });
+        return Object.values(map).sort((a,b)=>b.errors-a.errors).slice(0,5);
+      },[errors]);
+      return(
+        <div className="max-w-4xl mx-auto px-4 py-6 space-y-5">
+          <h2 className={`text-xl font-black ${text}`}>❌ Banco de Erros</h2>
+          {contentStats.length>0&&(
+            <div className={`${card} border rounded-2xl p-5`}>
+              <h3 className={`font-bold ${text} mb-3`}>🔥 Conteúdos com Mais Dificuldade</h3>
+              <div className="space-y-2">
+                {contentStats.map(c=>{
+                  const rate=c.total?Math.round(((c.total-c.errors)/c.total)*100):0;
+                  return(
+                    <div key={c.content}>
+                      <div className="flex justify-between text-sm mb-1">
+                        <span className={text}>{c.content} <span className={`text-xs ${muted}`}>({c.subject})</span></span>
+                        <span className="font-bold" style={{color:rate>=75?"#10b981":rate>=50?"#eab308":"#ef4444"}}>{rate}% acerto</span>
+                      </div>
+                      <div className={`h-1.5 rounded-full ${dark?"bg-gray-800":"bg-slate-200"} overflow-hidden`}>
+                        <div className="h-full rounded-full" style={{width:`${rate}%`,background:rate>=75?"#10b981":rate>=50?"#eab308":"#ef4444"}}/>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+          <div className="flex flex-wrap gap-2">
+            {[["all","Todos"],["unreviewed","Não revisados"],["saved","Salvos"]].map(([v,l])=>(
+              <button key={v} onClick={()=>setFilter(v)} className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${filter===v?"bg-cyan-500 text-white":dark?"bg-gray-800 text-gray-300":"bg-white border border-slate-200"}`}>{l}</button>
+            ))}
+            <select value={selSubj} onChange={e=>setSelSubj(e.target.value)} className={`px-3 py-1.5 rounded-lg text-xs border focus:outline-none ${dark?"bg-gray-800 border-gray-700 text-white":"bg-white border-slate-200 text-gray-700"}`}>
+              <option>Todas</option>
+              {ALL_SUBJECTS.map(s=><option key={s}>{s}</option>)}
+            </select>
+          </div>
+          {filtered.length===0?(
+            <div className={`${card} border rounded-2xl p-10 text-center`}><div className="text-4xl mb-3">✅</div><p className={muted}>Sem erros com esses filtros. Treine na aba ⚡ Treinar!</p></div>
+          ):(
+            <div className="space-y-3">
+              {filtered.map(e=>(
+                <div key={e.id} className={`${card} border rounded-2xl p-4 ${e.reviewed?"opacity-60":""}`}>
+                  <div className="flex items-start justify-between mb-2">
+                    <div className="flex flex-wrap gap-1.5">
+                      <span className="text-xs px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-400">{e.subject}</span>
+                      {e.content&&<span className="text-xs px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-400">{e.content}</span>}
+                      {e.source&&<span className="text-xs px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-400">📚 {e.source}</span>}
+                      {e.reviewed&&<span className="text-xs px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400">✅ Revisado</span>}
+                    </div>
+                    <div className="flex items-center gap-2 ml-2 shrink-0">
+                      <span className={`text-xs ${muted}`}>{e.date}</span>
+                      {!e.reviewed&&<button onClick={()=>{saveErrors(errors.map(x=>x.id===e.id?{...x,reviewed:true}:x));showToast("Revisado! ✅");}} className="text-xs text-emerald-400 hover:underline">Revisar</button>}
+                      <button onClick={()=>saveErrors(errors.filter(x=>x.id!==e.id))} className="text-xs text-red-400 hover:text-red-300">✕</button>
+                    </div>
+                  </div>
+                  <p className={`text-xs ${text} leading-relaxed mb-2 line-clamp-2`}>{e.enunciado}</p>
+                  {e.explanation&&<div className={`text-xs ${muted} ${sub} rounded-lg px-3 py-2`}>💡 {e.explanation}</div>}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    // ════════════════════════════════════
+    //  NOTEBOOKS
+    // ════════════════════════════════════
+    function Notebooks({ctx}){
+      const {theme:{dark,card,text,muted,input,sub},notes,saveNotes,showToast,addActivity,sasConts}=ctx;
+      const [selSubj,setSelSubj]=useState(ALL_SUBJECTS[0]);
+      const [showForm,setShowForm]=useState(false);
+      const [form,setForm]=useState({title:"",content:"",checklist:"",tags:""});
+      const [expanded,setExpanded]=useState(null);
+      const subNotes=notes[selSubj]||[];
+      const totalNotes=Object.values(notes).reduce((s,a)=>s+a.length,0);
+      const suggestTags=useMemo(()=>{const s=new Set();Object.values(sasConts).forEach(subs=>(subs[selSubj]||[]).forEach(c=>s.add(c)));return Array.from(s).slice(0,6);},[sasConts,selSubj]);
+      const handleAdd=()=>{
+        if(!form.title.trim()||!form.content.trim())return;
+        const checklist=form.checklist.split("\n").filter(Boolean).map(item=>({item:item.trim(),done:false}));
+        const tags=form.tags.split(",").map(t=>t.trim()).filter(Boolean);
+        saveNotes({...notes,[selSubj]:[...subNotes,{id:Date.now(),title:form.title,content:form.content,checklist,tags,date:new Date().toLocaleDateString("pt-BR"),reviews:0}]});
+        addActivity(1);setForm({title:"",content:"",checklist:"",tags:""});setShowForm(false);
+        showToast("Anotação salva! 📓");
+      };
+      const toggleCheck=(nId,ci)=>saveNotes({...notes,[selSubj]:subNotes.map(n=>n.id!==nId?n:{...n,checklist:n.checklist.map((c,i)=>i===ci?{...c,done:!c.done}:c)})});
+      const markReview=nId=>{saveNotes({...notes,[selSubj]:subNotes.map(n=>n.id!==nId?n:{...n,reviews:(n.reviews||0)+1,lastReview:new Date().toLocaleDateString("pt-BR")})});showToast("Revisão registrada!");};
+      const deleteNote=nId=>saveNotes({...notes,[selSubj]:subNotes.filter(n=>n.id!==nId)});
+      const sorted=useMemo(()=>{
+        const today=new Date();
+        return [...subNotes].sort((a,b)=>{
+          const dA=a.lastReview?Math.round((today-new Date(a.lastReview.split("/").reverse().join("-")))/86400000):999;
+          const dB=b.lastReview?Math.round((today-new Date(b.lastReview.split("/").reverse().join("-")))/86400000):999;
+          return dB-dA;
+        });
+      },[subNotes]);
+      return(
+        <div className="max-w-5xl mx-auto px-4 py-6">
+          <div className="flex items-center justify-between mb-4">
+            <div><h2 className={`text-xl font-black ${text}`}>📓 Cadernos</h2><p className={`text-xs ${muted}`}>{totalNotes} nota(s)</p></div>
+            <button onClick={()=>setShowForm(!showForm)} className="bg-cyan-500 hover:bg-cyan-400 text-white px-4 py-2 rounded-xl text-sm font-bold">{showForm?"Cancelar":"+ Nova Nota"}</button>
+          </div>
+          <div className="grid md:grid-cols-[180px_1fr] gap-5">
+            <div className="space-y-0.5">
+              {ALL_SUBJECTS.map(s=>{const cnt=(notes[s]||[]).length;return(
+                <button key={s} onClick={()=>setSelSubj(s)} className={`w-full text-left px-3 py-2 rounded-xl text-sm flex items-center justify-between transition-all ${selSubj===s?"bg-cyan-500/20 text-cyan-400 font-semibold":dark?"text-gray-300 hover:bg-gray-800":"text-gray-700 hover:bg-slate-100"}`}>
+                  <span className="truncate">{s}</span>
+                  {cnt>0&&<span className={`text-xs px-1.5 rounded-full ${dark?"bg-gray-700 text-gray-400":"bg-slate-200 text-gray-500"}`}>{cnt}</span>}
+                </button>
+              );})}
+            </div>
+            <div className="space-y-3">
+              {showForm&&(
+                <div className={`${card} border rounded-2xl p-5 space-y-3`}>
+                  <h3 className={`font-bold ${text}`}>Nova nota em {selSubj}</h3>
+                  <input value={form.title} onChange={e=>setForm(f=>({...f,title:e.target.value}))} placeholder="Título" className={`w-full px-4 py-2 rounded-xl text-sm border focus:outline-none focus:border-cyan-500 ${input}`}/>
+                  <textarea value={form.content} onChange={e=>setForm(f=>({...f,content:e.target.value}))} placeholder="Conteúdo, fórmulas, observações…" rows={4} className={`w-full px-4 py-2 rounded-xl text-sm border focus:outline-none focus:border-cyan-500 resize-none ${input}`}/>
+                  {suggestTags.length>0&&(<div className="flex flex-wrap gap-1.5">
+                    {suggestTags.map(t=><button key={t} onClick={()=>setForm(f=>({...f,tags:f.tags?f.tags+", "+t:t}))} className={`text-xs px-2 py-0.5 rounded-full border ${dark?"border-gray-600 text-gray-400 hover:border-cyan-500":"border-slate-300 text-gray-500 hover:border-cyan-400"}`}>+{t}</button>)}
+                  </div>)}
+                  <input value={form.tags} onChange={e=>setForm(f=>({...f,tags:e.target.value}))} placeholder="Tags (vírgula)" className={`w-full px-4 py-2 rounded-xl text-sm border focus:outline-none focus:border-cyan-500 ${input}`}/>
+                  <textarea value={form.checklist} onChange={e=>setForm(f=>({...f,checklist:e.target.value}))} placeholder={"Checklist (1 por linha):\nRevisar exercícios"} rows={2} className={`w-full px-4 py-2 rounded-xl text-sm border focus:outline-none focus:border-cyan-500 resize-none ${input}`}/>
+                  <button onClick={handleAdd} className="bg-cyan-500 hover:bg-cyan-400 text-white px-6 py-2 rounded-xl text-sm font-bold">Salvar</button>
+                </div>
+              )}
+              {sorted.length===0?(
+                <div className={`${card} border rounded-2xl p-10 text-center`}><div className="text-4xl mb-3">✍️</div><p className={muted}>Nenhuma nota em {selSubj}.</p></div>
+              ):sorted.map(n=>{
+                const today=new Date();
+                const days=n.lastReview?Math.round((today-new Date(n.lastReview.split("/").reverse().join("-")))/86400000):null;
+                const forgotten=days===null||days>14;
+                return(
+                  <div key={n.id} className={`${card} border rounded-2xl p-5 ${forgotten?"border-amber-500/30":""}`}>
+                    <div className="flex items-start justify-between mb-2">
+                      <div className="flex-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <button onClick={()=>setExpanded(expanded===n.id?null:n.id)} className={`font-bold ${text} hover:text-cyan-400 text-left`}>{n.title}</button>
+                          {n.reviews>0&&<span className="text-xs px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-400">📖 {n.reviews}×</span>}
+                          {forgotten&&<span className="text-xs px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-400">⏰ Revisar</span>}
+                        </div>
+                        <p className={`text-xs ${muted}`}>{n.date}{n.lastReview?` · Revisado: ${n.lastReview}`:""}</p>
+                        {n.tags?.length>0&&<div className="flex flex-wrap gap-1 mt-1">{n.tags.map(t=><span key={t} className={`text-xs px-2 py-0.5 rounded-full ${dark?"bg-gray-800 text-gray-400":"bg-slate-100 text-gray-500"}`}>{t}</span>)}</div>}
+                      </div>
+                      <div className="flex items-center gap-2 ml-2 shrink-0">
+                        <button onClick={()=>markReview(n.id)} className="text-xs text-purple-400 hover:underline">Revisar</button>
+                        <button onClick={()=>deleteNote(n.id)} className="text-xs text-red-400">✕</button>
+                      </div>
+                    </div>
+                    {expanded===n.id&&(
+                      <>
+                        <p className={`text-sm ${muted} leading-relaxed whitespace-pre-wrap mt-2 mb-3`}>{n.content}</p>
+                        {n.checklist?.length>0&&(
+                          <div className={`${sub} rounded-xl p-3 space-y-1.5`}>
+                            <p className={`text-xs font-semibold ${muted} mb-2`}>Checklist</p>
+                            {n.checklist.map((c,ci)=>(
+                              <label key={ci} className="flex items-center gap-2 cursor-pointer">
+                                <input type="checkbox" checked={c.done} onChange={()=>toggleCheck(n.id,ci)} className="accent-cyan-500"/>
+                                <span className={`text-xs ${c.done?"line-through "+muted:text}`}>{c.item}</span>
+                              </label>
+                            ))}
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // ════════════════════════════════════
+    //  REVISIONS
+    // ════════════════════════════════════
+    function Revisions({ctx}){
+      const {theme:{dark,card,text,muted,sub},notes,saveNotes,sasConts,sasPlan,showToast,addActivity}=ctx;
+      const today=new Date();
+      const parseDate=s=>{if(!s)return null;const p=s.split("/");return new Date(p[2],p[1]-1,p[0]);};
+      const daysSince=d=>{const pd=parseDate(d);if(!pd)return 999;return Math.round((today-pd)/86400000);};
+      const contentData=useMemo(()=>{
+        const map={};
+        Object.entries(notes).forEach(([subj,nlist])=>{
+          nlist.forEach(n=>{
+            (n.tags||[]).forEach(tag=>{
+              if(!map[tag])map[tag]={content:tag,subject:subj,reviews:0,lastReview:null,sources:["caderno"]};
+              map[tag].reviews=Math.max(map[tag].reviews,n.reviews||0);
+              if(n.lastReview)map[tag].lastReview=n.lastReview;
+            });
+          });
+        });
+        Object.entries(sasConts).forEach(([,subs])=>{
+          Object.entries(subs).forEach(([subj,cts])=>{
+            cts.forEach(c=>{
+              if(!map[c])map[c]={content:c,subject:subj,reviews:0,lastReview:null,sources:[]};
+              if(!map[c].sources.includes("SAS"))map[c].sources.push("SAS");
+            });
+          });
+        });
+        Object.entries(sasPlan).forEach(([,subs])=>{
+          Object.entries(subs).forEach(([subj,cts])=>{
+            cts.forEach(c=>{
+              if(!map[c])map[c]={content:c,subject:subj,reviews:0,lastReview:null,sources:[]};
+              if(!map[c].sources.includes("planejado"))map[c].sources.push("planejado");
+            });
+          });
+        });
+        return Object.values(map);
+      },[notes,sasConts,sasPlan]);
+
+      const markReviewed=content=>{
+        const dateStr=today.toLocaleDateString("pt-BR");
+        const updated={};
+        Object.entries(notes).forEach(([subj,nlist])=>{
+          updated[subj]=nlist.map(n=>({...n,reviews:(n.tags||[]).includes(content)?(n.reviews||0)+1:n.reviews,lastReview:(n.tags||[]).includes(content)?dateStr:n.lastReview}));
+        });
+        saveNotes(updated);addActivity(1);showToast(`"${content}" revisado!`);
+      };
+
+      const urgent=contentData.filter(c=>daysSince(c.lastReview)>14);
+      const soon=contentData.filter(c=>{const d=daysSince(c.lastReview);return d>=7&&d<=14;});
+      const fresh=contentData.filter(c=>daysSince(c.lastReview)<7);
+
+      const Card2=({item,urgency})=>(
+        <div className={`${card} border rounded-xl p-4 ${urgency==="urgent"?"border-red-500/30":urgency==="soon"?"border-amber-500/30":""}`}>
+          <div className="flex items-center justify-between mb-2">
+            <div><span className={`font-semibold text-sm ${text}`}>{item.content}</span><span className={`text-xs ${muted} ml-2`}>{item.subject}</span></div>
+            <button onClick={()=>markReviewed(item.content)} className="text-xs bg-cyan-500/20 text-cyan-400 px-3 py-1 rounded-lg hover:bg-cyan-500/30">✓ Revisei</button>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <span className={`text-xs ${urgency==="urgent"?"text-red-400":urgency==="soon"?"text-amber-400":"text-emerald-400"}`}>
+              {urgency==="urgent"?"⚠️":urgency==="soon"?"⏰":"✅"} {daysSince(item.lastReview)===999?"Nunca revisado":`${daysSince(item.lastReview)}d atrás`}
+            </span>
+            {item.sources.map(s=><span key={s} className={`text-xs px-2 py-0.5 rounded-full ${dark?"bg-gray-800 text-gray-400":"bg-slate-100 text-gray-500"}`}>{s}</span>)}
+            {item.reviews>0&&<span className="text-xs text-purple-400">📖 {item.reviews}×</span>}
+          </div>
+        </div>
+      );
+
+      return(
+        <div className="max-w-4xl mx-auto px-4 py-6 space-y-5">
+          <div><h2 className={`text-xl font-black ${text}`}>🔁 Revisões</h2><p className={`text-xs ${muted} mt-0.5`}>Conteúdos organizados por urgência de revisão</p></div>
+          {contentData.length===0?(
+            <div className={`${card} border rounded-2xl p-10 text-center`}><div className="text-4xl mb-3">📚</div><p className={muted}>Nenhum conteúdo registrado ainda. Registre conteúdos nos SAS ou Planejamento!</p></div>
+          ):(
+            <>
+              {urgent.length>0&&<div><h3 className="text-red-400 font-bold text-sm mb-2">🔴 Revisar Agora ({urgent.length})</h3><div className="space-y-2">{urgent.map(c=><Card2 key={c.content} item={c} urgency="urgent"/>)}</div></div>}
+              {soon.length>0&&<div><h3 className="text-amber-400 font-bold text-sm mb-2">🟡 Em Breve ({soon.length})</h3><div className="space-y-2">{soon.map(c=><Card2 key={c.content} item={c} urgency="soon"/>)}</div></div>}
+              {fresh.length>0&&<div><h3 className="text-emerald-400 font-bold text-sm mb-2">🟢 Em Dia ({fresh.length})</h3><div className="space-y-2">{fresh.map(c=><Card2 key={c.content} item={c} urgency="fresh"/>)}</div></div>}
+            </>
+          )}
+        </div>
+      );
+    }
+
+    // ════════════════════════════════════
+    //  TIMELINE
+    // ════════════════════════════════════
+    function Timeline({ctx}){
+      const {theme:{dark,card,text,muted},sasData,sasPlan,sasConts,nav}=ctx;
+      const [tri,setTri]=useState(0);
+      const today=new Date();
+      const filtered=tri===0?FRIDAYS:FRIDAYS.filter(f=>f.trimester===tri);
+      return(
+        <div className="max-w-3xl mx-auto px-4 py-6">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className={`text-xl font-black ${text}`}>📅 Linha do Tempo</h2>
+            <div className="flex gap-1.5">
+              {[["Todos",0],["1º",1],["2º",2],["3º",3]].map(([l,v])=>(
+                <button key={v} onClick={()=>setTri(v)} className={`px-3 py-1.5 rounded-xl text-xs font-semibold ${tri===v?"bg-cyan-500 text-white":dark?"bg-gray-800 text-gray-300":"bg-white border border-slate-200"}`}>{l}</button>
+              ))}
+            </div>
+          </div>
+          <div className="space-y-2">
+            {filtered.map(f=>{
+              const entries=sasData[f.id]||{};
+              const scores=Object.values(entries).map(e=>e.score);
+              const mean=scores.length?avg(scores):null;
+              const done=scores.length>0;
+              const isPast=new Date(f.date)<=today;
+              const hasPlan=Object.keys(sasPlan[f.id]||{}).length>0;
+              return(
+                <div key={f.id} className={`${card} border rounded-xl p-3 flex items-center gap-3 ${!done&&isPast?"opacity-60":""} ${!isPast&&hasPlan?"border-purple-500/30":""}`}>
+                  <div className="text-center w-9 shrink-0">
+                    <div className={`text-[10px] ${muted}`}>SAS</div>
+                    <div className={`text-lg font-black ${done?"text-cyan-400":muted}`}>{f.id}</div>
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className={`text-sm font-semibold ${text}`}>{f.display}/2026</span>
+                      <span className={`text-[10px] px-2 py-0.5 rounded-full ${f.type==="odd"?"bg-purple-500/20 text-purple-400":"bg-cyan-500/20 text-cyan-400"}`}>{f.type==="odd"?"Ímpar":"Par"}</span>
+                      {!isPast&&hasPlan&&<span className="text-[10px] text-purple-400">📋 planejado</span>}
+                    </div>
+                    {done?(
+                      <div className="flex flex-wrap gap-1 mt-1">
+                        {getSubjectsForType(f.type).map(s=>{const e=entries[s];if(!e)return null;return<span key={s} className="text-[10px] px-1.5 py-0.5 rounded font-bold" style={{background:CONCEPT.bg(CONCEPT.get(e.score)),color:CONCEPT.color(CONCEPT.get(e.score))}}>{s.slice(0,3)}: {e.score}</span>;})}
+                        {mean!==null&&<span className="text-[10px] px-1.5 py-0.5 rounded font-bold bg-cyan-500/20 text-cyan-400">Ø {mean.toFixed(0)}</span>}
+                      </div>
+                    ):isPast?<p className={`text-xs ${muted} mt-0.5`}>Não registrado</p>:hasPlan?<p className="text-xs text-purple-400 mt-0.5">Conteúdos planejados</p>:<p className="text-xs text-cyan-400 mt-0.5">Prepare-se!</p>}
+                  </div>
+                  {!done&&isPast&&<button onClick={()=>nav("register")} className="text-xs text-cyan-400 hover:underline shrink-0">Registrar</button>}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      );
+    }
+
+    // ════════════════════════════════════
+    //  GOALS
+    // ════════════════════════════════════
+    function Goals({ctx}){
+      const {theme:{dark,card,text,muted,input},goals,saveGoals,getSubjectAvg,showToast}=ctx;
+      const [showForm,setShowForm]=useState(false);
+      const [form,setForm]=useState({subject:ALL_SUBJECTS[0],target:80,trimester:1});
+      const handleAdd=()=>{
+        if(goals.find(g=>g.subject===form.subject&&g.trimester===form.trimester)){showToast("Meta já existe.","err");return;}
+        saveGoals([...goals,{...form,id:Date.now()}]);setShowForm(false);showToast("Meta criada! 🎯");
+      };
+      return(
+        <div className="max-w-3xl mx-auto px-4 py-6">
+          <div className="flex items-center justify-between mb-5">
+            <h2 className={`text-xl font-black ${text}`}>🎯 Metas</h2>
+            <button onClick={()=>setShowForm(!showForm)} className="bg-cyan-500 hover:bg-cyan-400 text-white px-4 py-2 rounded-xl text-sm font-bold">{showForm?"Cancelar":"+ Nova"}</button>
+          </div>
+          {showForm&&(
+            <div className={`${card} border rounded-2xl p-5 mb-5 space-y-4`}>
+              <div className="grid md:grid-cols-3 gap-4">
+                {[{l:"Matéria",k:"subject",opts:ALL_SUBJECTS},{l:"Meta (pts)",k:"target",opts:[50,65,75,80,85,90,95,100],isNum:true,fn:v=>`${v} (${CONCEPT.get(v)})`},{l:"Trimestre",k:"trimester",opts:[1,2,3],isNum:true,fn:v=>`${v}º Tri`}].map(f=>(
+                  <div key={f.k}><label className={`text-xs ${muted} mb-1 block`}>{f.l}</label>
+                    <select value={form[f.k]} onChange={e=>setForm(p=>({...p,[f.k]:f.isNum?+e.target.value:e.target.value}))} className={`w-full border rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-cyan-500 ${input}`}>
+                      {f.opts.map(o=><option key={o} value={o}>{f.fn?f.fn(o):o}</option>)}
+                    </select>
+                  </div>
+                ))}
+              </div>
+              <button onClick={handleAdd} className="bg-cyan-500 hover:bg-cyan-400 text-white px-6 py-2 rounded-xl text-sm font-bold">Criar Meta</button>
+            </div>
+          )}
+          {goals.length===0?(
+            <div className={`${card} border rounded-2xl p-12 text-center`}><div className="text-5xl mb-3">🎯</div><p className={muted}>Crie metas para acompanhar seu progresso!</p></div>
+          ):(
+            <div className="space-y-4">
+              {goals.map(g=>{
+                const cur=getSubjectAvg(g.subject,g.trimester);
+                const pct=cur!==null?Math.min(100,(cur/g.target)*100):0;
+                const reached=cur!==null&&cur>=g.target;
+                return(
+                  <div key={g.id} className={`${card} border rounded-2xl p-5`}>
+                    <div className="flex items-start justify-between mb-3">
+                      <div><h3 className={`font-bold ${text}`}>{g.subject}</h3><p className={`text-xs ${muted}`}>{g.trimester}º Tri · Meta: {g.target} ({CONCEPT.get(g.target)})</p></div>
+                      <div className="flex items-center gap-2">{reached&&<span className="text-xl">✅</span>}<button onClick={()=>saveGoals(goals.filter(x=>x.id!==g.id))} className="text-red-400 text-sm hover:text-red-300">✕</button></div>
+                    </div>
+                    <div className={`h-3 rounded-full ${dark?"bg-gray-800":"bg-slate-200"} overflow-hidden mb-2`}>
+                      <div className="h-full rounded-full transition-all" style={{width:`${pct}%`,background:reached?"#10b981":"#06b6d4"}}/>
+                    </div>
+                    <div className="flex justify-between text-xs">
+                      <span className={muted}>Atual: <span className="font-bold text-cyan-400">{cur?.toFixed(1)||"—"}</span></span>
+                      <span className={muted}>{reached?"🏆 Atingida!":cur!==null?`Faltam ${(g.target-cur).toFixed(1)} pts`:"Sem dados"}</span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    // ════════════════════════════════════
+    //  MEDALS
+    // ════════════════════════════════════
+    function Medals({ctx}){
+      const {theme:{card,text,muted},medals,streak}=ctx;
+      const earned=new Set(medals.map(m=>m.id));
+      return(
+        <div className="max-w-3xl mx-auto px-4 py-6">
+          <h2 className={`text-xl font-black ${text} mb-1`}>🏅 Conquistas</h2>
+          <p className={`text-sm ${muted} mb-5`}>{medals.length}/{MEDAL_DEFS.length} desbloqueadas · 🔥 {streak} dias de streak</p>
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+            {MEDAL_DEFS.map(m=>{
+              const done=earned.has(m.id);
+              const info=medals.find(x=>x.id===m.id);
+              return(
+                <div key={m.id} className={`${card} border rounded-2xl p-5 text-center transition-all ${done?"border-amber-500/40 bg-amber-500/5 hover:scale-105":""}`}>
+                  <div className={`text-4xl mb-2 ${!done?"grayscale opacity-40":""}`}>{m.icon}</div>
+                  <h3 className={`font-bold text-sm ${text}`}>{m.title}</h3>
+                  <p className={`text-xs ${muted} mt-1`}>{m.desc}</p>
+                  {done&&info?.date?<p className="text-xs text-amber-400 mt-2">✅ {info.date}</p>:<p className={`text-xs ${muted} mt-2`}>🔒 Bloqueado</p>}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      );
+    }
+
+    // ════════════════════════════════════
+    //  SIMULATOR
+    // ════════════════════════════════════
+    function Simulator({ctx}){
+      const {theme:{dark,card,text,muted,input},getSubjectRowsWithDiscard}=ctx;
+      const [subj,setSubj]=useState(ALL_SUBJECTS[0]);
+      const [tri,setTri]=useState(1);
+      const [simQ,setSimQ]=useState(3);
+      const [numSim,setNumSim]=useState(1);
+      const [targetC,setTargetC]=useState("B");
+      const rows=getSubjectRowsWithDiscard(subj,tri);
+      const cur=rows.filter(r=>!r.discarded).map(r=>r.score);
+      const curAvg=cur.length?avg(cur):null;
+      const simScore=simQ*25;
+      const futureScores=[...cur,...Array(numSim).fill(simScore)];
+      const futAvg=avg(futureScores);
+      const futureConcept=CONCEPT.get(futAvg);
+      const curConcept=curAvg!==null?CONCEPT.get(curAvg):null;
+      const diff=curAvg!==null?futAvg-curAvg:null;
+      const threshold={MB:95,B:80,R:65,S:50}[targetC];
+      const needed=cur.length?Math.ceil(threshold*(cur.length+1)-cur.reduce((a,b)=>a+b,0)):null;
+      const neededC=needed!==null?Math.max(0,Math.min(100,needed)):null;
+      return(
+        <div className="max-w-3xl mx-auto px-4 py-6 space-y-5">
+          <h2 className={`text-xl font-black ${text}`}>🔮 Simulador de Notas</h2>
+          <div className={`${card} border rounded-2xl p-5 space-y-4`}>
+            <div className="grid md:grid-cols-3 gap-4">
+              {[{l:"Matéria",sel:subj,set:setSubj,opts:ALL_SUBJECTS},{l:"Trimestre",sel:tri,set:setTri,opts:[1,2,3],isNum:true,fn:v=>`${v}º Tri`},{l:"Simuladas",sel:numSim,set:setNumSim,opts:[1,2,3,4,5],isNum:true,fn:v=>`${v}×`}].map((f,i)=>(
+                <div key={i}><label className={`text-xs ${muted} mb-1 block`}>{f.l}</label>
+                  <select value={f.sel} onChange={e=>f.set(f.isNum?+e.target.value:e.target.value)} className={`w-full border rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-cyan-500 ${input}`}>
+                    {f.opts.map(o=><option key={o} value={o}>{f.fn?f.fn(o):o}</option>)}
+                  </select>
+                </div>
+              ))}
+            </div>
+            <div>
+              <label className={`text-xs ${muted} mb-2 block`}>Acertos: <span className="text-cyan-400 font-bold">{simQ} ({simScore}pts)</span></label>
+              <div className="flex gap-2">
+                {[0,1,2,3,4].map(q=>(
+                  <button key={q} onClick={()=>setSimQ(q)}
+                    className="flex-1 py-3 rounded-xl font-black text-sm border transition-all"
+                    style={{background:simQ===q?CONCEPT.color(CONCEPT.get(q*25)):dark?"#1f2937":"#f1f5f9",color:simQ===q?"white":CONCEPT.color(CONCEPT.get(q*25)),borderColor:CONCEPT.color(CONCEPT.get(q*25))+"44"}}>
+                    {q}✔<br/><span className="text-xs font-normal">{q*25}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <div className={`${dark?"bg-gray-800":"bg-slate-100"} rounded-xl p-4 text-center`}>
+              <p className={`text-xs ${muted} mb-1`}>Atual</p>
+              <p className="text-3xl font-black text-cyan-400">{curAvg?.toFixed(1)||"—"}</p>
+              {curConcept&&<Pill concept={curConcept}/>}
+              <p className={`text-xs ${muted} mt-1`}>{cur.length} nota(s)</p>
+            </div>
+            <div className="rounded-xl p-4 text-center" style={{background:CONCEPT.bg(futureConcept)}}>
+              <p className={`text-xs ${muted} mb-1`}>Após simulação</p>
+              <p className="text-3xl font-black" style={{color:CONCEPT.color(futureConcept)}}>{futAvg.toFixed(1)}</p>
+              <Pill concept={futureConcept}/>
+              {diff!==null&&<p className={`text-xs ${muted} mt-1`}>{diff>=0?"📈":"📉"} {diff>=0?"+":""}{diff.toFixed(1)}</p>}
+            </div>
+          </div>
+          {curAvg!==null&&<div className={`${dark?"bg-gray-800":"bg-slate-100"} rounded-xl p-4 text-sm ${text}`}>
+            {futureConcept!==curConcept?`${diff>0?"🎉":"⚠️"} Tirando ${simScore} nas próximas ${numSim}×, você ${diff>0?"sobe":"cai"} de ${curConcept} → ${futureConcept}!`:`➡️ Média estável em ${futureConcept} (${futAvg.toFixed(1)}).`}
+          </div>}
+          {cur.length>0&&(
+            <div className={`${card} border rounded-2xl p-5`}>
+              <h3 className={`font-bold ${text} mb-4`}>🎯 Quanto preciso para…</h3>
+              <div className="flex gap-2 mb-4">
+                {["S","R","B","MB"].map(c=>(
+                  <button key={c} onClick={()=>setTargetC(c)} className="flex-1 py-2 rounded-xl font-black text-sm border"
+                    style={{background:targetC===c?CONCEPT.color(c):dark?"#1f2937":"#f1f5f9",color:targetC===c?"white":CONCEPT.color(c),borderColor:CONCEPT.color(c)+"44"}}>
+                    {c}
+                  </button>
+                ))}
+              </div>
+              {neededC!==null&&(
+                <div className={`${dark?"bg-gray-800":"bg-slate-100"} rounded-xl p-4 text-center`}>
+                  <p className={`text-sm ${text}`}>Para <span className="font-black" style={{color:CONCEPT.color(targetC)}}>{targetC}</span> em {subj} ({tri}º tri):</p>
+                  <p className="text-3xl font-black text-cyan-400 mt-1">{neededC===0?"Já atingido! 🎉":`≥ ${neededC} pts`}</p>
+                  {neededC>0&&<p className={`text-xs ${muted} mt-1`}>na próxima prova</p>}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    // ════════════════════════════════════
+    //  AI CHAT
+    // ════════════════════════════════════
+    function AIChat({ctx}){
+      const {theme:{dark,card,text,muted,input},getSubjectRowsWithDiscard,getSubjectAvg,profile,sasConts,errors}=ctx;
+      const [msgs,setMsgs]=useState([{role:"assistant",content:"Olá! 👋 Sou seu consultor de desempenho. Analiso suas notas, identifico padrões e dou dicas personalizadas. Como posso ajudar?"}]);
+      const [query,setQuery]=useState("");
+      const [loading,setLoading]=useState(false);
+      const endRef=useRef(null);
+      useEffect(()=>endRef.current?.scrollIntoView({behavior:"smooth"}),[msgs]);
+
+      const buildCtx=useCallback(()=>{
+        const lines=[];
+        ALL_SUBJECTS.forEach(s=>{
+          const rows=getSubjectRowsWithDiscard(s);
+          if(!rows.length)return;
+          const valid=rows.filter(r=>!r.discarded);
+          const scores=valid.map(r=>r.score);
+          const a=avg(scores);
+          const sd=stddev(scores);
+          const trend=scores.length>=2?(scores.at(-1)-scores[0]>5?"subindo":scores.at(-1)-scores[0]<-5?"caindo":"estável"):"—";
+          const qAcc=[0,1,2,3].map(qi=>{const att=rows.filter(r=>r.questions?.length>qi);const hits=att.filter(r=>r.questions[qi]).length;return att.length?`${Math.round((hits/att.length)*100)}%`:"—";});
+          const cts=Object.values(sasConts).flatMap(subs=>subs[s]||[]).filter((v,i,a)=>a.indexOf(v)===i).slice(0,5);
+          lines.push(`${s}: média=${a?.toFixed(1)||"—"} conceito=${a?CONCEPT.get(a):"—"} tendência=${trend} σ=${sd.toFixed(1)} Q1-4=[${qAcc.join(",")}] conteúdos=[${cts.join(",")}]`);
+        });
+        const topErrors=errors.slice(0,5).map(e=>`${e.subject}/${e.content}`);
+        return lines.join("\n")+(topErrors.length?`\nErros recentes: ${topErrors.join(",")}`:"")+`\nTotal exercícios: ${errors.filter(e=>e.chosen>=0).length}`;
+      },[getSubjectRowsWithDiscard,sasConts,errors]);
+
+      const send=useCallback(async()=>{
+        if(!query.trim()||loading)return;
+        const userMsg={role:"user",content:query};
+        const newMsgs=[...msgs,userMsg];
+        setMsgs(newMsgs);setQuery("");setLoading(true);
+        try{
+          const system=`Você é um consultor inteligente de desempenho para ${profile?.name} (${profile?.serie}, Turma ${profile?.turma}).
+SISTEMA SAS: Provas toda sexta, 4 questões por matéria, nota=acertos×25. Conceitos: I(<50) S(50-64) R(65-79) B(80-94) MB(95-100). Menor nota do trimestre é descartada automaticamente.
+DADOS DO ALUNO:
+${buildCtx()||"Sem dados ainda."}
+Responda em PT-BR, seja direto e prático, use os dados específicos do aluno, sugira ações concretas e realistas.`;
+          const reply=await callAIChat(system,newMsgs.map(m=>({role:m.role,content:m.content})));
+          setMsgs([...newMsgs,{role:"assistant",content:reply}]);
+        }catch(e){setMsgs([...newMsgs,{role:"assistant",content:"Erro: "+e.message}]);}
+        setLoading(false);
+      },[query,msgs,loading,buildCtx,profile]);
+
+      const quick=["Analise meu desempenho","Qual matéria focar?","Onde erro mais?","Plano de estudos","Previsão final"];
+      return(
+        <div className="max-w-3xl mx-auto px-4 py-6 flex flex-col" style={{height:"calc(100vh - 110px)"}}>
+          <h2 className={`text-xl font-black ${text} mb-4`}>🤖 Assistente IA</h2>
+          <div className={`${card} border rounded-2xl flex-1 flex flex-col overflow-hidden`}>
+            <div className="flex-1 overflow-y-auto p-4 space-y-3">
+              {msgs.map((m,i)=>(
+                <div key={i} className={`flex ${m.role==="user"?"justify-end":"justify-start"}`}>
+                  <div className={`max-w-[88%] px-4 py-3 rounded-2xl text-sm leading-relaxed whitespace-pre-wrap ${m.role==="user"?"bg-cyan-500 text-white rounded-br-sm":dark?"bg-gray-800 text-gray-100 rounded-bl-sm":"bg-slate-100 text-gray-800 rounded-bl-sm"}`}>
+                    {m.content}
+                  </div>
+                </div>
+              ))}
+              {loading&&(
+                <div className="flex justify-start">
+                  <div className={`${dark?"bg-gray-800":"bg-slate-100"} px-4 py-3 rounded-2xl rounded-bl-sm`}>
+                    <div className="flex gap-1">{[0,1,2].map(i=><div key={i} className="w-2 h-2 rounded-full bg-cyan-400 animate-bounce" style={{animationDelay:`${i*0.15}s`}}/>)}</div>
+                  </div>
+                </div>
+              )}
+              <div ref={endRef}/>
+            </div>
+            <div className={`p-3 border-t ${dark?"border-gray-800":"border-slate-200"}`}>
+              <div className="flex flex-wrap gap-1.5 mb-2">
+                {quick.map(p=><button key={p} onClick={()=>setQuery(p)} className={`text-xs px-3 py-1 rounded-full ${dark?"bg-gray-800 text-gray-300 hover:bg-gray-700":"bg-slate-100 text-gray-600 hover:bg-slate-200"} transition-colors`}>{p}</button>)}
+              </div>
+              <div className="flex gap-2">
+                <input value={query} onChange={e=>setQuery(e.target.value)} onKeyDown={e=>e.key==="Enter"&&send()}
+                  placeholder="Pergunte sobre seu desempenho…"
+                  className={`flex-1 px-4 py-2 rounded-xl text-sm border focus:outline-none focus:border-cyan-500 ${input}`}/>
+                <button onClick={send} disabled={loading||!query.trim()} className="bg-cyan-500 hover:bg-cyan-400 disabled:opacity-40 text-white px-4 py-2 rounded-xl font-bold transition-all">→</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // Mount app
+    createRoot(document.getElementById("root")).render(<App/>);
+    </script>
+</body>
+</html>
